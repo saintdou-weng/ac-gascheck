@@ -152,6 +152,7 @@ select.fi{cursor:pointer}
 .insp-loaded{margin:0 0 8px;padding:8px 12px;border-radius:8px;background:var(--bl,#EAF2FB);border:1px solid var(--bdr2);font-size:11px;font-weight:600;color:var(--acc2,#2C5282)}
 .ih-notes{padding:8px 10px 2px}
 .hra-body{padding:8px 12px 10px}.hra-verdict{padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;margin-bottom:6px}
+.dr-flt,.dr-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.dr-flt select,.dr-flt input,.dr-form input,.dr-form select{font-size:11px;padding:5px 7px;border:1px solid var(--bdr);border-radius:7px;background:var(--sur);color:inherit}.dr-form[hidden]{display:none!important}.dr-form{background:var(--alt);padding:8px;border-radius:9px}.dr-form label{font-size:10px;display:flex;gap:4px;align-items:center}.dr-hint{width:100%;font-size:10px;color:var(--acc2)}.dr-note{font-size:10px;color:var(--t3,#888);padding:6px 10px}.dr-sync{font-size:10px;color:var(--t3,#888)}.dr-room{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--abg);font-weight:700}.dr-none{color:var(--red);font-size:10px}.dr-mv{background:none;border:1px solid var(--bdr);border-radius:6px;font-size:10px;padding:3px 6px;cursor:pointer}tr.dr-left td{opacity:.55}
 .hra-kpi{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;margin-bottom:4px}.hra-sec{font-size:11px;font-weight:700;margin:8px 0 4px}
 .hra-list{display:flex;flex-wrap:wrap;gap:5px}.hra-p{font-size:11px;padding:3px 8px;border:1px solid var(--bdr2);border-radius:999px;background:var(--bg2,transparent)}
 .ih-title{font-size:12px;font-weight:700;margin:2px 0 6px}
@@ -382,10 +383,54 @@ select.fi{cursor:pointer}
     <button class="btn bg2" onclick="roster.exportXL()">📤 Excel</button>
     <label class="imp-lbl"><span data-i="btn-import">📥 匯入</span><input type="file" accept=".xlsx,.xls" style="display:none" onchange="roster.importXL(this)"></label>
   </div>
-  <div class="card"><div class="ch"><span class="ch-ic">👥</span><span class="ch-tl" data-i="roster-title">在住人員總表</span></div>
+  <!-- 2026-11-29 Paul：外籍／本地宿舍分開列，房號都要列；房間歷史（誰住哪房、何時入住／搬出）留存 -->
+  <div class="rsg" id="dr-kpi">
+    <div class="rsc"><div class="rsv" id="rs-expat">0</div><div class="rsl">🏢 <span data-i="loc-foreignDorm">外籍宿舍</span></div></div>
+    <div class="rsc"><div class="rsv" id="rs-local">0</div><div class="rsl">🏘️ <span data-i="loc-localDorm">當地宿舍</span></div></div>
+    <div class="rsc"><div class="rsv" id="rs-noroom">0</div><div class="rsl" data-i="dr-noroom">未登記房號</div></div>
+    <div class="rsc"><div class="rsv" id="rs-hist">0</div><div class="rsl" data-i="dr-hist-n">歷史筆數</div></div>
+  </div>
+  <div class="card" id="dr-expat-card"><div class="ch"><span class="ch-ic">🏢</span><span class="ch-tl" data-i="dr-expat-title">外籍宿舍在住</span><span style="flex:1"></span>
+      <label style="font-size:10px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="dr-expat-all" onchange="dormRooms.render()"><span data-i="dr-incl-left">含已離職</span></label></div>
+    <div class="tw"><table class="rt"><thead><tr>
+      <th>#</th><th data-i="th-name">姓名</th><th data-i="dr-pos">職位</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="dr-contract">合同起迄</th><th data-i="dr-join">入職</th><th data-i="dr-leave">離職</th><th></th>
+    </tr></thead><tbody id="roster-expat-body"></tbody></table></div>
+    <div class="dr-note" id="dr-expat-src"></div>
+  </div>
+  <div class="card"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span></div>
     <div class="tw"><table class="rt"><thead><tr>
       <th>#</th><th data-i="th-name">姓名</th><th data-i="f-gender">性別</th><th data-i="th-id">工號</th><th data-i="th-dept">部門</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="f-phone">電話</th><th></th>
     </tr></thead><tbody id="roster-body"></tbody></table></div>
+  </div>
+  <div class="card" id="dr-hist-card"><div class="ch"><span class="ch-ic">🕘</span><span class="ch-tl" data-i="dr-hist-title">房間歷史（誰住哪房、何時入住／搬出）</span><span style="flex:1"></span><span class="dr-sync" id="dr-sync"></span></div>
+    <div class="cb">
+      <div class="dr-flt">
+        <select id="dr-f-kind" onchange="dormRooms.renderHist()"><option value="" data-i="all">全部</option><option value="expat" data-i="loc-foreignDorm">外籍宿舍</option><option value="local" data-i="loc-localDorm">當地宿舍</option></select>
+        <select id="dr-f-per" onchange="dormRooms.renderHist()"><option value="" data-i="dr-per-all">全部期間</option><option value="cur" data-i="dr-per-cur">目前在住</option><option value="y" data-i="dr-per-y">今年</option><option value="m" data-i="dr-per-m">本月</option></select>
+        <select id="dr-f-year" onchange="dormRooms.renderHist()"></select>
+        <input id="dr-f-q" data-i-ph="dr-q" oninput="dormRooms.renderHist()" placeholder="🔍 姓名／房號／工號">
+        <button class="btn bo" onclick="dormRooms.openForm()" data-i="dr-add">➕ 新增</button>
+        <button class="btn bg2" onclick="dormRooms.exportXL()">📤 Excel</button>
+        <label class="imp-lbl"><span data-i="btn-import">📥 匯入</span><input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="dormRooms.importXL(this)"></label>
+      </div>
+      <div id="dr-form" class="dr-form" hidden>
+        <select id="dr-i-kind"><option value="expat" data-i="loc-foreignDorm">外籍宿舍</option><option value="local" data-i="loc-localDorm">當地宿舍</option></select>
+        <input id="dr-i-name" list="dr-names" data-i-ph="th-name" placeholder="姓名">
+        <input id="dr-i-id" data-i-ph="th-id" placeholder="工號">
+        <input id="dr-i-room" list="dr-roomlist" data-i-ph="th-room" placeholder="房號">
+        <label><span data-i="dr-from">入住</span><input type="date" id="dr-i-from"></label>
+        <label><span data-i="dr-to">搬出</span><input type="date" id="dr-i-to"></label>
+        <input id="dr-i-note" data-i-ph="dr-note" placeholder="備註／來源">
+        <button class="btn bp" onclick="dormRooms.saveForm()" data-i="dr-save">💾 儲存</button>
+        <button class="btn bo" onclick="dormRooms.closeForm()" data-i="dr-cancel">取消</button>
+        <div class="dr-hint" id="dr-form-hint"></div>
+        <datalist id="dr-names"></datalist><datalist id="dr-roomlist"></datalist>
+      </div>
+      <div class="tw"><table class="rt"><thead><tr>
+        <th>#</th><th data-i="dr-dorm">宿舍</th><th data-i="th-room">房號</th><th data-i="th-name">姓名</th><th data-i="th-id">工號</th><th data-i="dr-from">入住</th><th data-i="dr-to">搬出</th><th data-i="dr-days">天數</th><th data-i="dr-src">來源</th><th></th>
+      </tr></thead><tbody id="dr-hist-body"></tbody></table></div>
+      <div class="dr-note" data-i="dr-hist-tip">當地宿舍的入住／搬出申請（已核准）會自動算進歷史；外籍宿舍以這裡登記的為準。換房時在外籍名單按「🔀 換房」，舊房自動結束、新房開始。</div>
+    </div>
   </div>
 </div></div>
 
@@ -2904,6 +2949,193 @@ function buildDormTelegram(opt){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script>
+<script>
+/* 2026-11-29 Paul：宿舍分「外籍／本地」列出在住人員與房號；房間歷史（姓名、房號、入住、搬出）留存。
+   外籍名單讀 Admin OS「外籍相關」合約模組（同網域瀏覽器資料：vrt_employees / vrt_contracts / vrt_terminations），
+   只讀不改。本地歷史由已核准的搬入／搬出申請自動算；手動登記的歷史存在本頁資料（roomHist），並同步雲端 dormitory_roomhist。
+   刪除歷史只能一筆一筆（每筆都要確認）。 */
+var dormRooms=(()=>{
+  const TXT={
+    'dr-noroom':['未登記房號','No room recorded','មិនទាន់កត់លេខបន្ទប់'],'dr-hist-n':['歷史筆數','History rows','ប្រវត្តិ'],
+    'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],
+    'dr-incl-left':['含已離職','Include left','រួមអ្នកឈប់'],'dr-pos':['職位','Position','មុខតំណែង'],'dr-contract':['合同起迄','Contract','កិច្ចសន្យា'],
+    'dr-join':['入職','Joined','ចូលធ្វើការ'],'dr-leave':['離職','Left','ឈប់'],'dr-hist-title':['房間歷史（誰住哪房、何時入住／搬出）','Room history (who, which room, when)','ប្រវត្តិបន្ទប់'],
+    'dr-per-all':['全部期間','All time','គ្រប់ពេល'],'dr-per-cur':['目前在住','Living now','កំពុងស្នាក់នៅ'],'dr-per-y':['今年','This year','ឆ្នាំនេះ'],'dr-per-m':['本月','This month','ខែនេះ'],
+    'dr-add':['➕ 新增','➕ Add','➕ បន្ថែម'],'dr-from':['入住','Move in','ចូល'],'dr-to':['搬出','Move out','ចេញ'],'dr-note':['備註／來源','Note / source','កំណត់ចំណាំ'],
+    'dr-save':['💾 儲存','💾 Save','💾 រក្សាទុក'],'dr-cancel':['取消','Cancel','បោះបង់'],'dr-dorm':['宿舍','Dorm','អន្តេវាសិកដ្ឋាន'],'dr-days':['天數','Days','ថ្ងៃ'],'dr-src':['來源','Source','ប្រភព'],
+    'dr-q':['🔍 姓名／房號／工號','🔍 Name / room / ID','🔍 ឈ្មោះ / បន្ទប់ / អត្តលេខ'],
+    'dr-hist-tip':['當地宿舍的入住／搬出申請（已核准）會自動算進歷史；外籍宿舍以這裡登記的為準。換房時在外籍名單按「🔀 換房」，舊房自動結束、新房開始。','Approved local move-in/out applications are added automatically; expat rooms come from entries here. Use “🔀 Move” on an expat row: the old room closes and the new one starts.','ការស្នើចូល/ចេញ (បានអនុម័ត) នៃអន្តេវាសិកដ្ឋានក្នុងស្រុកបញ្ចូលស្វ័យប្រវត្តិ។ បរទេស៖ ចុច «🔀 ប្តូរបន្ទប់»។'],
+    'dr-move':['🔀 換房','🔀 Move','🔀 ប្តូរបន្ទប់'],'dr-set':['🏷️ 登記房號','🏷️ Set room','🏷️ កត់បន្ទប់'],'dr-none':['未登記','Not recorded','មិនទាន់កត់'],
+    'dr-auto':['申請單','Application','ពាក្យស្នើ'],'dr-manual':['手動登記','Manual','បញ្ចូលដោយដៃ'],'dr-import':['匯入','Imported','នាំចូល'],
+    'dr-del-q':['刪除這筆歷史？（只刪這一筆）','Delete this history row? (only this one)','លុបជួរនេះ?'],
+    'dr-need':['姓名、房號、入住日都要填','Name, room and move-in date are required','ត្រូវការ ឈ្មោះ បន្ទប់ ថ្ងៃចូល'],
+    'dr-bad-range':['搬出日不能早於入住日','Move-out is before move-in','ថ្ងៃចេញមុនថ្ងៃចូល'],
+    'dr-moving':['換房：{n} 目前在 {r}，存檔後舊房在新入住日結束','Move: {n} is in {r}; it closes on the new move-in date','ប្តូរ៖ {n} នៅ {r}'],
+    'dr-saved':['已儲存','Saved','បានរក្សាទុក'],'dr-imported':['匯入 {n} 筆','Imported {n}','នាំចូល {n}'],
+    'dr-src-none':['外籍名單來源：Admin OS 外籍相關→合約（這台瀏覽器沒有合約資料，先列房間歷史裡的外籍人員）','Expat list source: Admin OS → Contracts (no contract data in this browser; showing expats from room history)','ប្រភព៖ Admin OS កិច្ចសន្យា'],
+    'dr-src-ok':['外籍名單來源：Admin OS 外籍相關→合約（{n} 人，入職＝第一份合同起日，離職＝解約最後工作日）','Expat list: Admin OS → Contracts ({n}; join = first contract start, left = termination last day)','ប្រភព៖ Admin OS កិច្ចសន្យា ({n})'],
+    'dr-sync-ok':['☁️ 已同步','☁️ Synced','☁️ បានធ្វើសមកាលកម្ម'],'dr-sync-local':['💾 存本機（雲端暫不支援）','💾 Local only','💾 ក្នុងម៉ាស៊ីន'],'dr-sync-err':['⚠️ 雲端同步失敗，資料仍在本機','⚠️ Cloud sync failed; kept locally','⚠️ បរាជ័យ'],'dr-sync-busy':['⏳ 同步中…','⏳ Syncing…','⏳ ...'],
+    'dr-empty':['還沒有歷史紀錄','No history yet','មិនទាន់មានប្រវត្តិ'],'dr-expat-empty':['沒有外籍宿舍在住資料','No expat residents','គ្មានទិន្នន័យ']
+  };
+  try{const D=i18n.dict;Object.keys(TXT).forEach(k=>{D.zh[k]=TXT[k][0];D.en[k]=TXT[k][1];D.km[k]=TXT[k][2];});}catch(e){}
+  const TOOL='dormitory_roomhist',KS={expat:'foreignDorm',local:'localDorm'};
+  const nk=v=>String(v==null?'':v).trim().replace(/^0+/,'');
+  const nn=v=>String(v==null?'':v).toLowerCase().replace(/[\s.\-_()（）]/g,'');
+  const d10=v=>{v=String(v==null?'':v).trim();if(!v)return '';if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Math.round((+v-25569)*864e5));return d.toISOString().slice(0,10);}
+    const m=v.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+    const m2=v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);if(m2)return m2[3]+'-'+m2[2].padStart(2,'0')+'-'+m2[1].padStart(2,'0');return v.slice(0,10);};
+  const today=()=>today_str();
+  const ls=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
+  const store=()=>{const db=state.db();if(!Array.isArray(db.roomHist))db.roomHist=[];return db.roomHist;};
+  const live=()=>store().filter(r=>r&&!r._deleted);
+  /* ── 外籍名單：Admin OS 合約模組 ── */
+  const expats=()=>{
+    const E=ls('vrt_employees')||{},C=ls('vrt_contracts')||{},X=ls('vrt_terminations')||{};const out=[];
+    Object.values(E).forEach(e=>{if(!e||!e.name)return;const cs=Object.values(C).filter(c=>c&&c.empId===e.id).sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate)));
+      const t=Object.values(X).filter(x=>x&&x.empId===e.id).sort((a,b)=>String(a.lastDay).localeCompare(String(b.lastDay))).pop();
+      const lc=cs[cs.length-1];out.push({name:e.name,position:e.position||'',nat:e.nationality||'',join:cs[0]?d10(cs[0].startDate):'',cStart:lc?d10(lc.startDate):'',cEnd:lc?d10(lc.endDate):'',leave:t?d10(t.lastDay):'',src:'contract'});});
+    return out;
+  };
+  /* ── 本地歷史：已核准搬入／搬出申請自動配對 ── */
+  const autoLocal=()=>{
+    const out=[],open={};
+    dormLive(state.db().records).filter(r=>dormStatusCode(r.status)==='approved').sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(r=>{
+      const id=String(r.idNo||'').trim();if(!id)return;const t=dormTypeCode(r.type),dt=d10(r.date||r.timestamp);
+      if(t==='in'){if(open[id]){open[id].to=dt;}const h={id:'a_'+(r.id||id+dt),kind:'local',name:r.name||'',idNo:id,room:String(r.roomNo||''),from:dt,to:'',src:'auto'};out.push(h);open[id]=h;}
+      else{if(open[id]){open[id].to=dt;delete open[id];}else out.push({id:'a_'+(r.id||id+dt),kind:'local',name:r.name||'',idNo:id,room:String(r.roomNo||''),from:'',to:dt,src:'auto'});}
+    });
+    return out;
+  };
+  const allHist=()=>{const m=live(),keys=new Set(m.map(r=>r.kind+'|'+nk(r.idNo)+'|'+nn(r.name)+'|'+r.room+'|'+r.from));
+    return m.concat(autoLocal().filter(r=>!keys.has(r.kind+'|'+nk(r.idNo)+'|'+nn(r.name)+'|'+r.room+'|'+r.from)));};
+  const sameP=(h,p)=>{if(p.idNo&&h.idNo&&nk(p.idNo)===nk(h.idNo))return true;const a=nn(h.name),b=nn(p.name);return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=3&&(a.indexOf(b)===0||b.indexOf(a)===0)));};
+  const openOf=(p,kind)=>allHist().filter(h=>h.kind===kind&&!h.to&&sameP(h,p)).sort((a,b)=>String(b.from).localeCompare(String(a.from)))[0]||null;
+  const lastOf=(p,kind)=>allHist().filter(h=>h.kind===kind&&sameP(h,p)).sort((a,b)=>String(b.from||b.to).localeCompare(String(a.from||a.to)))[0]||null;
+  const roomTag=r=>r?'<span class="dr-room">'+esc(r)+'</span>':'<span class="dr-none">'+esc(T('dr-none'))+'</span>';
+  let expatRows=[];
+  const renderExpat=()=>{
+    const tb=document.getElementById('roster-expat-body');if(!tb)return 0;
+    const all=document.getElementById('dr-expat-all')&&document.getElementById('dr-expat-all').checked,td=today();
+    let list=expats();const src=document.getElementById('dr-expat-src');
+    if(src)src.textContent=list.length?T('dr-src-ok',{n:list.length}):T('dr-src-none');
+    /* 歷史裡有、合約沒有的外籍人員也列（例如還沒建合約） */
+    allHist().filter(h=>h.kind==='expat').forEach(h=>{if(!list.some(p=>sameP(h,p)))list.push({name:h.name,position:'',nat:'',join:'',cStart:'',cEnd:'',leave:'',src:'hist',idNo:h.idNo});});
+    list.forEach(p=>{p.cur=openOf(p,'expat');p.last=p.cur||lastOf(p,'expat');p.left=!!(p.leave&&p.leave<td)||(!p.cur&&p.src==='hist');});
+    const shown=list.filter(p=>all||!p.left).sort((a,b)=>(a.left-b.left)||(!a.cur-!b.cur)||String(a.cur?a.cur.room:'').localeCompare(String(b.cur?b.cur.room:''),undefined,{numeric:true})||String(a.name).localeCompare(String(b.name)));
+    expatRows=shown;
+    tb.innerHTML=shown.length?shown.map((p,i)=>`<tr class="${p.left?'dr-left':''}">
+      <td>${i+1}</td><td><strong>${esc(p.name)}</strong>${p.nat?' <small>'+esc(p.nat)+'</small>':''}</td><td>${esc(p.position)}</td>
+      <td>${roomTag(p.cur?p.cur.room:(p.left&&p.last?p.last.room:''))}</td><td>${esc(p.cur?p.cur.from:'')}</td>
+      <td>${esc(p.cStart?p.cStart+' → '+p.cEnd:'')}</td><td>${esc(p.join)}</td><td>${esc(p.leave)}</td>
+      <td>${p.left?'':`<button class="dr-mv" onclick="dormRooms.move(${i})">${esc(T(p.cur?'dr-move':'dr-set'))}</button>`}</td></tr>`).join('')
+      :`<tr><td colspan="9" class="es"><span class="esi">🏢</span>${esc(T('dr-expat-empty'))}</td></tr>`;
+    return shown.filter(p=>!p.left).length;
+  };
+  /* 本地名單：補上沒有房號的人（HRA 例外在住）從歷史找最後房號 */
+  const fillLocalRooms=()=>{
+    const tb=document.getElementById('roster-body');if(!tb)return {n:0,no:0};let no=0,n=0;
+    tb.querySelectorAll('tr').forEach(tr=>{const c=tr.children;if(c.length<9)return;n++;const room=c[5].textContent.trim();
+      if(!room){const h=openOf({idNo:c[3].textContent.trim(),name:c[1].textContent.trim()},'local')||lastOf({idNo:c[3].textContent.trim(),name:''},'local');
+        if(h&&h.room)c[5].innerHTML=roomTag(h.room);else{c[5].innerHTML=roomTag('');no++;}}});
+    return {n,no};
+  };
+  const inPer=(h,per)=>{const td=today(),f=h.from||'0000',t=h.to||'9999';if(per==='cur')return !h.to||h.to>=td;if(per==='y'){const y=td.slice(0,4);return f<=y+'-12-31'&&t>=y+'-01-01';}
+    if(per==='m'){const m=td.slice(0,7);return f<=m+'-31'&&t>=m+'-01';}return true;};
+  const days=h=>{if(!h.from)return '';const a=Date.parse(h.from),b=Date.parse(h.to||today());return isNaN(a)||isNaN(b)?'':Math.max(0,Math.round((b-a)/864e5));};
+  let histRows=[];
+  const renderHist=()=>{
+    const tb=document.getElementById('dr-hist-body');if(!tb)return;
+    const kind=(document.getElementById('dr-f-kind')||{}).value||'',per=(document.getElementById('dr-f-per')||{}).value||'',ysel=document.getElementById('dr-f-year'),q=nn((document.getElementById('dr-f-q')||{}).value||'');
+    const all=allHist();
+    if(ysel){const cur=ysel.value,ys=new Set();all.forEach(h=>{[h.from,h.to].forEach(d=>{if(d)ys.add(d.slice(0,4));});});
+      ysel.innerHTML='<option value="">'+esc(T('dr-all-years'))+'</option>'+Array.from(ys).sort().reverse().map(y=>`<option${y===cur?' selected':''}>${y}</option>`).join('');}
+    const y=ysel?ysel.value:'';
+    histRows=all.filter(h=>(!kind||h.kind===kind)&&inPer(h,per)&&(!y||(String(h.from||'0000')<=y+'-12-31'&&String(h.to||'9999')>=y+'-01-01'))&&(!q||nn(h.name+h.room+h.idNo+(h.note||'')).indexOf(q)>=0))
+      .sort((a,b)=>String(b.from||b.to).localeCompare(String(a.from||a.to))||String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
+    sv2('rs-hist',all.length);
+    tb.innerHTML=histRows.length?histRows.map((h,i)=>`<tr>
+      <td>${i+1}</td><td>${h.kind==='expat'?'🏢 ':'🏘️ '}${esc(dormLocLabel(KS[h.kind]))}</td><td>${roomTag(h.room)}</td><td><strong>${esc(h.name)}</strong></td><td>${esc(h.idNo||'')}</td>
+      <td>${esc(h.from||'—')}</td><td>${h.to?esc(h.to):'<b style="color:var(--grn,#1a7f37)">'+esc(T('dr-per-cur'))+'</b>'}</td><td>${days(h)}</td>
+      <td>${esc(T(h.src==='auto'?'dr-auto':h.src==='import'?'dr-import':'dr-manual'))}${h.note?' · '+esc(h.note):''}</td>
+      <td>${h.src==='auto'?'':`<button class="dr-mv" onclick="dormRooms.edit(${qa(h.id)})">✏️</button> <button class="dr-mv" onclick="dormRooms.del(${qa(h.id)})">✕</button>`}</td></tr>`).join('')
+      :`<tr><td colspan="10" class="es"><span class="esi">🕘</span>${esc(T('dr-empty'))}</td></tr>`;
+  };
+  const render=()=>{
+    const ne=renderExpat(),lr=fillLocalRooms();
+    sv2('rs-expat',ne);sv2('rs-local',lr.n);sv2('rs-noroom',lr.no+expatRows.filter(p=>!p.left&&!p.cur).length);
+    renderHist();fillLists();try{i18n.apply(document.getElementById('pane-roster'));}catch(e){}
+  };
+  const fillLists=()=>{
+    const dn=document.getElementById('dr-names'),dl=document.getElementById('dr-roomlist');if(!dn||!dl)return;
+    const names=new Set();expats().forEach(p=>names.add(p.name));Object.values(dormResidents(state.db().records)).forEach(r=>r.name&&names.add(r.name));allHist().forEach(h=>h.name&&names.add(h.name));
+    dn.innerHTML=Array.from(names).map(n=>`<option value="${esc(n)}">`).join('');
+    const kind=(document.getElementById('dr-i-kind')||{}).value||'expat',c=cfg.get(),L=KS[kind];
+    const rooms=new Set((Array.isArray(c['rooms_'+L])?c['rooms_'+L]:DEF_ROOMS_MAP[L]||[]).map(String));allHist().filter(h=>h.kind===kind&&h.room).forEach(h=>rooms.add(h.room));
+    dl.innerHTML=Array.from(rooms).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(r=>`<option value="${esc(r)}">`).join('');
+  };
+  /* ── 表單 ── */
+  let editId=null,moveFrom=null;
+  const $=id=>document.getElementById(id);
+  const openForm=(pre)=>{pre=pre||{};editId=pre.id||null;moveFrom=pre._move||null;const f=$('dr-form');if(!f)return;f.hidden=false;
+    $('dr-i-kind').value=pre.kind||'expat';$('dr-i-name').value=pre.name||'';$('dr-i-id').value=pre.idNo||'';$('dr-i-room').value=pre.room||'';
+    $('dr-i-from').value=pre.from||(editId?'':today());$('dr-i-to').value=pre.to||'';$('dr-i-note').value=pre.note||'';
+    $('dr-form-hint').textContent=moveFrom?T('dr-moving',{n:moveFrom.name,r:moveFrom.room}):'';fillLists();try{f.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}(moveFrom?$('dr-i-room'):$('dr-i-name')).focus();};
+  const closeForm=()=>{const f=$('dr-form');if(f)f.hidden=true;editId=null;moveFrom=null;};
+  const stamp=()=>_localTS();
+  const saveForm=()=>{
+    const r={kind:$('dr-i-kind').value==='local'?'local':'expat',name:$('dr-i-name').value.trim(),idNo:$('dr-i-id').value.trim(),room:$('dr-i-room').value.trim().replace(/^(\d{3})$/,'$1'),from:$('dr-i-from').value,to:$('dr-i-to').value,note:$('dr-i-note').value.trim()};
+    if(!r.name||!r.room||!r.from){toast(T('dr-need'),'warning');return;}
+    if(r.to&&r.to<r.from){toast(T('dr-bad-range'),'warning');return;}
+    const list=store(),ts=stamp();
+    if(moveFrom){const o=list.find(x=>x.id===moveFrom.id);if(o&&!o.to){o.to=r.from;o.updatedAt=ts;}}
+    if(editId){const o=list.find(x=>x.id===editId);if(o)Object.assign(o,r,{updatedAt:ts});}
+    else list.push(Object.assign({id:'rh'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),src:'manual',createdAt:ts,updatedAt:ts},r));
+    state.save();closeForm();render();schedule();toast(T('dr-saved'),'success');
+  };
+  const move=i=>{const p=expatRows[i];if(!p)return;
+    if(p.cur&&p.cur.src!=='auto'){openForm({kind:'expat',name:p.cur.name||p.name,idNo:p.cur.idNo||'',_move:p.cur});}
+    else openForm({kind:'expat',name:p.name});};
+  const edit=id=>{const o=store().find(x=>x.id===id);if(o)openForm(o);};
+  const del=id=>{const o=store().find(x=>x.id===id);if(!o)return;if(!confirm(T('dr-del-q')+'\n'+o.name+' · '+o.room+' · '+(o.from||'')+' → '+(o.to||'')))return;
+    o._deleted=true;o.updatedAt=stamp();state.save();render();schedule();};
+  /* ── Excel ── */
+  const HEAD=['宿舍 Dorm','房號 Room','姓名 Name','工號 ID','入住 Move in','搬出 Move out','天數 Days','來源 Source','備註 Note'];
+  const exportXL=()=>{if(typeof XLSX==='undefined')return;renderHist();
+    const aoa=[HEAD].concat(histRows.map(h=>[h.kind==='expat'?'外籍 Expat':'本地 Local',h.room,h.name,h.idNo||'',h.from||'',h.to||'',days(h),T(h.src==='auto'?'dr-auto':h.src==='import'?'dr-import':'dr-manual'),h.note||'']));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'RoomHistory');XLSX.writeFile(wb,'VRT_Dorm_RoomHistory_'+today()+'.xlsx');};
+  const importXL=inp=>{const f=inp.files&&inp.files[0];if(!f||typeof XLSX==='undefined')return;const rd=new FileReader();
+    rd.onload=e=>{try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:false}),aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      const h=(aoa[0]||[]).map(x=>String(x).toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
+      const ci={k:col(/宿舍|dorm|kind/),r:col(/房|room/),n:col(/姓名|name/),i:col(/工號|^id|id no|employee/),f:col(/入住|move ?in|from|start/),t:col(/搬出|move ?out|^to|end/),o:col(/備註|note|來源|source/)};
+      const list=store(),ts=stamp();let n=0;
+      aoa.slice(1).forEach(row=>{const g=k=>ci[k]>=0?String(row[ci[k]]==null?'':row[ci[k]]).trim():'';const name=g('n'),room=g('r');if(!name||!room)return;
+        const kind=/本地|當地|local|ក្នុង/i.test(g('k'))?'local':/外|expat|foreign|បរទេស/i.test(g('k'))?'expat':(/^[A-Za-z]-?\d/.test(room)?'local':'expat');
+        const r={kind,name,idNo:g('i'),room,from:d10(ci.f>=0?row[ci.f]:''),to:d10(ci.t>=0?row[ci.t]:''),note:g('o')};
+        const dup=list.find(x=>!x._deleted&&x.kind===r.kind&&nn(x.name)===nn(r.name)&&x.room===r.room&&x.from===r.from);
+        if(dup){Object.assign(dup,r,{updatedAt:ts});}else list.push(Object.assign({id:'rh'+Date.now().toString(36)+(n)+Math.random().toString(36).slice(2,5),src:'import',createdAt:ts,updatedAt:ts},r));n++;});
+      state.save();render();schedule();toast(T('dr-imported',{n}),'success');}catch(err){toast('❌ '+err.message,'error');}finally{inp.value='';}};
+    rd.readAsArrayBuffer(f);};
+  /* ── 雲端同步（跟巡查一樣的 smartSync；不支援時只存本機） ── */
+  let timer=0,st='';
+  const show=()=>sv2('dr-sync',st?T('dr-sync-'+st):'');
+  const sync=async()=>{
+    if(!(window.GC&&GC.smartSync&&typeof GC.smartSync.upload==='function')){st='local';show();return false;}
+    if(navigator.onLine===false)return false;st='busy';show();
+    try{const before=store().slice();const up=await GC.smartSync.upload(TOOL,before,{idKey:'id',tsKey:'updatedAt',dateField:'from',allowDeletes:true});
+      if(!up||up.ok===false)throw new Error((up&&up.error)||'sync failed');
+      const m=new Map((Array.isArray(up.list)?up.list:before).map(r=>[String(r&&r.id),r]));store().forEach(r=>{const o=m.get(String(r.id));if(!o||String(r.updatedAt||'')>String(o.updatedAt||''))m.set(String(r.id),r);});
+      state.db().roomHist=Array.from(m.values()).filter(r=>r&&typeof r==='object');state.save();st='ok';render();return true;}
+    catch(e){st=e&&e.smartUnsupported?'local':'err';return false;}finally{show();}
+  };
+  const schedule=d=>{clearTimeout(timer);timer=setTimeout(sync,d==null?1500:d);};
+  /* 接在原本的名單／語言重畫後面 */
+  const _rl=roster.load;roster.load=async function(){const r=await _rl.apply(this,arguments);try{render();}catch(e){console.warn('dormRooms',e);}return r;};
+  if(typeof dormRerenderAll==='function'){const _rr=dormRerenderAll;window.dormRerenderAll=function(){const r=_rr.apply(this,arguments);try{render();}catch(e){}return r;};}
+  window.addEventListener('storage',e=>{if(e.key&&/^vrt_(employees|contracts|terminations)$/.test(e.key))try{render();}catch(x){}});
+  setTimeout(()=>{try{render();}catch(e){console.warn('dormRooms',e);}schedule(2500);},300);
+  return {render,renderHist,openForm,closeForm,saveForm,move,edit,del,exportXL,importXL,sync,expats,allHist};
+})();
+</script>
 <script src="./gc-compact.js?v=20261126a"></script>
 <script>
 /* 2026-11-13 手機精簡清單（跟保安同一套，仿 VRT HR 員工頁）：手機上一筆一行、點開看詳細卡；電腦表格照舊，點一列也會開詳細卡。
@@ -2912,6 +3144,8 @@ function buildDormTelegram(opt){
   function at(id, cols, extra){ var tb=document.getElementById(id); if(!tb) return; var t=tb.closest('table'), c=t.closest('.card')||t.parentElement; var cfg={ card:c, table:t, cols:cols }; if(extra) for(var k in extra) cfg[k]=extra[k]; try{ GC.Compact.attach(cfg); }catch(e){ if(window.console) console.warn('compact', id, e); } }
   at('dash-tbody', { title:[2,1], sub:[0,3,4], right:[5] });
   at('roster-body', { title:[1], sub:[3,4,2,6,7], right:[5], actions:8 });
+  at('roster-expat-body', { title:[1], sub:[2,4,5,6,7], right:[3], actions:8 });
+  at('dr-hist-body', { title:[3], sub:[1,4,5,6,7,8], right:[2], actions:9 });
   at('viol-body', { title:[1,3], sub:[0,2,5], right:[4], actions:6 });
   at('records-body', { title:[2,1], sub:[6,3,4,5], right:[8], actions:10 });
 })();
