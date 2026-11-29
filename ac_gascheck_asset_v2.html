@@ -903,7 +903,7 @@ function renderStats(){
     ['💰',L('資產總值','Total value','តម្លៃសរុប'),'$'+numText(tv,{maximumFractionDigits:0}),'USD','#7c3aed'],
   ].map(([i,l,v,u,c])=>`<div class="sc"><div class="sc-i">${i}</div><div><div class="sc-l">${esc(l)}</div><div class="sc-v" style="color:${c}">${esc(v)}<span style="font-size:10px;font-weight:400;color:var(--tx3);margin-left:3px">${esc(u)}</span></div></div></div>`).join('');
 }
-function pcell(code){const p=photos[code];if(p)return`<img src="${esc(photoSrc(p))}" class="pcell" alt="" onclick="lightbox(photos['${esc(code)}'])">`;return`<div class="pcell-e">📷</div>`}
+function pcell(code){const p=shPhCode(code);if(p)return`<img src="${esc(photoSrc(p))}" class="pcell" alt="" onclick="lightbox(shPhCode('${esc(code)}'))">`;return`<div class="pcell-e">📷</div>`}
 function rowActions(a,compact){
   const c=esc(a.code);
   return `<button class="bx bx-v" onclick="openDetail('${c}')">${esc(L('詳情','Detail','លម្អិត'))}</button>`+
@@ -934,7 +934,7 @@ function renderCards(list){
   const el=document.getElementById('cgrid');if(!el)return;
   if(!list.length){el.innerHTML=`<div class="nodata" style="grid-column:1/-1">📭 ${esc(L('查無資料','No records','គ្មានទិន្នន័យ'))}</div>`;return}
   el.innerHTML=list.map(a=>`<div class="acard">
-    <div class="cp">${photos[a.code]?`<img src="${esc(photoSrc(photos[a.code]))}" alt="" onclick="lightbox(photos['${esc(a.code)}'])">`:'📦'}</div>
+    <div class="cp">${shPh(a)?`<img src="${esc(photoSrc(shPh(a)))}" alt="" onclick="lightbox(shPhCode('${esc(a.code)}'))">`:'📦'}</div>
     <div class="cbody">
       <div class="ccr"><span class="ccode">${esc(a.code)}</span>${sbadge(a.status)}${assetOpenRequests(a).length?' <span class="asset-req-chip" title="'+esc(L('等待 Paul 核可','Waiting for Paul','រង់ចាំ Paul'))+'">⏳</span>':''}</div>
       <div class="cname">${esc(a.name)}</div>
@@ -967,6 +967,19 @@ function showPup(data){
 }
 function removePhoto(){formPhoto=null;showPup(null);['f-pi','f-pc'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''})}
 /* 2026-11-22：上雲後照片是 Drive 連結，手機直接顯示常被擋 → 一律走 GC.photo.src（Drive 縮圖網址） */
+/* 11/29 Paul：同款不同編號（辦公桌椅、櫃子…）不用每個都拍 — a.photoRef＝沿用哪個編號的照片；自己有照片就用自己的 */
+function shPh(a){if(!a)return '';return photos[a.code]||(a.photoRef&&a.photoRef!==a.code&&photos[a.photoRef])||'';}
+function shPhCode(code){return shPh(assets.find(x=>x.code===code)||{code:code});}
+function assetSameKey(a){return [String(a.name||'').trim().toLowerCase(),String(a.brand||'').trim().toLowerCase(),String(a.model||'').trim().toLowerCase(),String(a.size||'').trim().toLowerCase()].join('|');}
+function assetSetPhotoRef(code,ref){const a=assets.find(x=>x.code===code);if(!a)return;ref=String(ref||'').trim().toUpperCase();
+  if(ref&&!assets.some(x=>x.code===ref&&photos[x.code])){toast('⚠ '+L('那個編號還沒有照片','That code has no photo yet','លេខនោះគ្មានរូប'),'warn');return;}
+  a.photoRef=ref||'';a.updatedAt=_localTS();saveLocal();render();saveToGAS();if(typeof openDetail==='function')openDetail(code);
+  toast(ref?'🔗 '+L('已沿用 '+ref+' 的照片','Using photo of '+ref,'ប្រើរូប '+ref):L('已取消沿用','Unlinked','បានដក'),'ok');}
+function assetShareToSame(code){const a=assets.find(x=>x.code===code);if(!a||!photos[a.code])return;const k=assetSameKey(a);
+  const list=assets.filter(x=>x.code!==a.code&&!photos[x.code]&&assetSameKey(x)===k&&x.photoRef!==a.code);
+  if(!list.length)return toast(L('沒有其他同名稱同型號、又還沒照片的編號','No other same-model items without a photo','គ្មាន'),'info');
+  if(!confirm(L('把這張照片給 '+list.length+' 個同款編號沿用？\n'+list.slice(0,12).map(x=>x.code).join('、')+(list.length>12?'…':''),'Share this photo with '+list.length+' same-model items?','ចែករូបនេះ?')))return;
+  const t=_localTS();list.forEach(x=>{x.photoRef=a.code;x.updatedAt=t;});saveLocal();render();saveToGAS();openDetail(code);toast('🔗 '+L('已沿用 '+list.length+' 筆','Linked '+list.length,'បាន '+list.length),'ok');}
 function photoSrc(p){return (typeof GC!=='undefined'&&GC.photo&&GC.photo.src)?GC.photo.src(p):String(p||'');}
 function lightbox(src){if(!src)return;document.getElementById('lb-img').src=photoSrc(src);openM('m-lb')}
 function calcTV(){const q=parseFloat(document.getElementById('f-qt').value)||0,u=parseFloat(document.getElementById('f-up').value)||0;document.getElementById('f-tv').value=q&&u?'$'+numText(q*u,{minimumFractionDigits:2,maximumFractionDigits:2}):''}
@@ -1891,7 +1904,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
     key:'asset',accent:'var(--p,#2563eb)',
     list:()=>getFiltered(),get:find,id:a=>a.code,
     labels:{noPhoto:()=>L3('缺照片','No photo','គ្មានរូប'),addPhoto:()=>L3('點這裡拍','Tap to add','ចុចដើម្បីថត'),noPhotoShort:()=>L3('缺','none','គ្មាន'),end:()=>L3('已經到最後一筆','End of list','ចុងបញ្ជី'),emptyList:()=>L3('查無資料','No records','គ្មានទិន្នន័យ')},
-    head:a=>({photo:photos[a.code]||'',code:a.code,title:a.name,chips:[
+    head:a=>({photo:shPh(a),code:a.code,title:a.name,chips:[
       chip(esc(stLabel(a.status)),ST_TONE[a.status]||'k'),
       chip((ZN_ICON[a.zone]||'')+' '+esc(znLabel(a.zone))),
       a.location?chip('📍 '+esc(a.location)):'',
@@ -1900,7 +1913,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
       money(a.unitPrice)?chip('💰 '+esc(money(a.unitPrice))):'',
       pend(a)?chip('⏳ '+esc(L3('待 Paul 核可','Waiting for Paul','រង់ចាំ Paul')),'y'):''
     ]}),
-    row:a=>({photo:photos[a.code]||'',code:a.code,title:a.name,
+    row:a=>({photo:shPh(a),code:a.code,title:a.name,
       sub:esc([(ZN_ICON[a.zone]||'')+' '+(a.location||znLabel(a.zone)),a.user?'👤 '+a.user:'',a.brand||'',[a.color,a.size].filter(Boolean).join(' ')].filter(x=>String(x).trim()).join(' · ')),
       right:sbadge(a.status)+(pend(a)?'<span class="asset-req-chip">⏳</span>':'')+'<span>📦 '+esc(a.qty||1)+'</span>'}),
     tabs:[
@@ -1922,12 +1935,16 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
         if(!hs.length)return '<div class="gip-empty">'+esc(L3('還沒有異動紀錄','No history yet','មិនទាន់មានប្រវត្តិ'))+'</div>';
         return '<div class="gip-hist">'+hs.map(h=>'<div class="gip-h '+(HIST_TONE[h.type]||'')+'"><div class="d">'+esc(String(h.date||'').slice(0,16))+' · '+esc(histTypeLabel(h.type))+'</div><div class="t">'+esc(describeHistory(h))+'</div></div>').join('')+'</div>';}},
       {id:'photo',icon:'📷',label:()=>L3('照片','Photo','រូបថត'),count:a=>(photos[a.code]?1:0)+((a.photoHist||[]).length),render:a=>{
-        const p=photos[a.code];
-        return (p?'<img class="gip-big" src="'+esc(photoSrc(p))+'" alt="" data-gip-act="viewPhoto"><div class="gip-cap">⭐ '+esc(L3('標準照（點開放大）','Standard photo (tap to enlarge)','រូបស្តង់ដារ'))+'</div>'
+        const own=photos[a.code],p=shPh(a),refd=!own&&p;
+        const same=own?assets.filter(x=>x.code!==a.code&&!photos[x.code]&&assetSameKey(x)===assetSameKey(a)&&x.photoRef!==a.code).length:0,users=own?assets.filter(x=>x.photoRef===a.code&&!photos[x.code]).length:0;
+        const share='<div class="gip-cap" style="margin-top:12px">🔗 '+esc(L3('同款沿用照片（同樣的桌椅、櫃子不用每個都拍）','Same model — reuse a photo','ប្រើរូបដូចគ្នា'))+'</div>'+
+          (own?'<div style="font-size:12px;color:#64748b;margin:4px 0">'+esc(L3('已有 '+users+' 個編號沿用這張','Used by '+users+' other code(s)','ប្រើដោយ '+users))+'</div>'+(same?'<button type="button" class="gip-btn full" onclick="assetShareToSame(\''+esc(a.code)+'\')">🔗 '+esc(L3('給同名稱同型號的 '+same+' 個編號沿用','Share with '+same+' same-model items','ចែក '+same))+'</button>':'')
+          :'<div style="display:flex;gap:6px;margin-top:6px"><input id="gip-ref" list="gip-ref-l" placeholder="'+esc(L3('打要沿用的編號','Code to reuse','លេខកូដ'))+'" value="'+esc(a.photoRef||'')+'" style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:8px"><datalist id="gip-ref-l">'+assets.filter(x=>photos[x.code]&&x.code!==a.code).sort((x,y)=>(assetSameKey(y)===assetSameKey(a))-(assetSameKey(x)===assetSameKey(a))).slice(0,80).map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name||'')+'</option>').join('')+'</datalist><button type="button" class="gip-btn pri" onclick="assetSetPhotoRef(\''+esc(a.code)+'\',document.getElementById(\'gip-ref\').value)">'+esc(L3('沿用','Use','ប្រើ'))+'</button>'+(a.photoRef?'<button type="button" class="gip-btn" onclick="assetSetPhotoRef(\''+esc(a.code)+'\',\'\')">✕</button>':'')+'</div>');
+        return (p?'<img class="gip-big" src="'+esc(photoSrc(p))+'" alt="" data-gip-act="viewPhoto"><div class="gip-cap">'+(refd?'🔗 '+esc(L3('沿用 '+a.photoRef+' 的照片（自己拍了就改用自己的）','Using photo of '+a.photoRef+' (own photo will replace it)','ប្រើរូប '+a.photoRef)):'⭐ '+esc(L3('標準照（點開放大）','Standard photo (tap to enlarge)','រូបស្តង់ដារ')))+'</div>'
           :'<div class="gip-bigempty" role="button" data-gip-act="addPhoto"><b>📷</b>'+esc(L3('這項還沒有照片，點這裡拍或選照片','No photo yet — tap to take or choose one','មិនទាន់មានរូប ចុចដើម្បីថត'))+'</div>')+
           '<div class="gip-acts" style="margin-top:12px"><button type="button" class="gip-btn pri full" data-gip-act="addPhoto">📷 '+esc(p?L3('換照片（拍照／選照片）','Replace photo (camera / file)','ប្តូររូប'):L3('拍照／選照片','Take / choose photo','ថត / ជ្រើសរូប'))+'</button>'+
           '<button type="button" class="gip-btn full" onclick="assetManagePhotos(\''+esc(a.code)+'\')">🖼 '+esc(L3('照片管理（以前的標準照・設回主照片・匯入匯出）','Manage photos (earlier · set main · import/export)','គ្រប់គ្រងរូប'))+'</button></div>'+
-          ((a.photoHist||[]).length?'<div class="gip-cap" style="margin-top:10px">🕘 '+esc(L3('以前的標準照','Earlier standard photos','រូបស្តង់ដារមុន'))+' · '+a.photoHist.length+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+a.photoHist.slice(0,8).map(h=>'<img src="'+esc(photoSrc(h))+'" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;cursor:zoom-in" onclick="lightbox(this.getAttribute(\'data-p\'))" data-p="'+esc(h)+'">').join('')+'</div>':'');}},
+          ((a.photoHist||[]).length?'<div class="gip-cap" style="margin-top:10px">🕘 '+esc(L3('以前的標準照','Earlier standard photos','រូបស្តង់ដារមុន'))+' · '+a.photoHist.length+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+a.photoHist.slice(0,8).map(h=>'<img src="'+esc(photoSrc(h))+'" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;cursor:zoom-in" onclick="lightbox(this.getAttribute(\'data-p\'))" data-p="'+esc(h)+'">').join('')+'</div>':'')+share;}},
       {id:'link',icon:'🔗',label:()=>L3('共用','Shared','ចែករំលែក'),count:a=>window.ItemLinks?ItemLinks.find([a.code],'asset').length:0,render:a=>{
         if(!window.ItemLinks)return '';
         ItemLinks.lang=()=>{const t=L3('zh','en','km');return t;};
@@ -1943,7 +1960,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
     ],
     actions:{
       addPhoto:a=>setPhoto(a),
-      viewPhoto:a=>{if(photos[a.code])lightbox(photos[a.code]);},
+      viewPhoto:a=>{if(shPh(a))lightbox(shPh(a));},
       status:(a,el)=>quickSt(a.code,el.getAttribute('data-st')),
       edit:a=>openEdit(a.code),
       label:a=>openPrintSingle(a.code),
