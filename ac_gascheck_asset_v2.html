@@ -334,6 +334,8 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <button class="btn-add" id="btn-add" onclick="openAdd()">＋ <span data-t="add">新增</span></button>
     <button class="btn-imp" onclick="openImport()">📥 <span data-t="import">匯入</span></button>
     <button class="btn-dl" onclick="exportExcel()">📤 <span data-t="export">匯出</span></button>
+    <button class="btn-imp" onclick="assetImportPhotos()" title="zip / Excel / PDF / Word / JPG / msg">🖼️ <span data-t="photoImport">匯入照片</span></button>
+    <button class="btn-dl" onclick="assetExportPhotos()">⬇ <span data-t="photoZip">照片 ZIP</span></button>
     <button class="btn-sm btn-log" onclick="openLog()" id="btn-log">📜 <span data-t="log">日誌</span></button>
     <button class="btn-lbl" onclick="openBatchPrint()">🏷️ <span data-t="labels">標籤</span></button>
     <button class="btn-sm btn-clear" onclick="clearAllData()" id="btn-clear">🗑 <span data-t="clearAll">清除全部</span></button>
@@ -607,6 +609,7 @@ const AT={
   recordedBy:['記錄人','Recorded by','អ្នកកត់ត្រា'],yourName:['你的名字','Your name','ឈ្មោះរបស់អ្នក'],specs:['規格','Specifications','លក្ខណៈបច្ចេកទេស'],brand:['品牌','Brand','ម៉ាក'],model:['型號／規格','Model','ម៉ូដែល'],
   color:['顏色','Color','ពណ៌'],size:['尺寸','Size','ទំហំ'],unit:['單位','Unit','ឯកតា'],unitPriceUsd:['單價（USD）','Unit price (USD)','តម្លៃឯកតា (USD)'],totalAuto:['總值（自動）','Total (auto)','សរុប (ស្វ័យប្រវត្តិ)'],
   locationCustody:['位置與保管','Location & custody','ទីតាំង និងការរក្សា'],purchaseDate:['購入日期','Purchase date','កាលបរិច្ឆេទទិញ'],remark:['備註','Remark','ចំណាំ'],photo:['照片','Photo','រូបថត'],
+  photoImport:['匯入照片','Import photos','នាំចូលរូប'],photoZip:['照片 ZIP','Photos ZIP','រូប ZIP'],
   chooseFile:['選照片','Choose photo','ជ្រើសរូបថត'],takePhoto:['拍照','Take photo','ថតរូប'],removePhoto:['移除照片','Remove photo','ដករូបថតចេញ'],uploadHint:['點擊上傳照片（JPG/PNG）','Tap to upload a photo (JPG/PNG)','ចុចដើម្បីផ្ទុករូបថត (JPG/PNG)'],
   delete:['刪除','Delete','លុប'],save:['儲存','Save','រក្សាទុក'],assetDetail:['資產詳情','Asset detail','ព័ត៌មានលម្អិតទ្រព្យ'],printLabel:['列印標籤','Print label','បោះពុម្ពស្លាក'],edit:['編輯','Edit','កែ'],
   reqInfo:['申請會以 Telegram 通知群組；網頁不能核可。Paul 決定後，請再編輯資產更新位置或狀態。','The request is sent to the Telegram group as a notice; it cannot be approved on this page. After Paul decides, edit the asset to update its location or status.','សំណើនឹងផ្ញើជាការជូនដំណឹងទៅក្រុម Telegram; មិនអាចអនុម័តនៅទំព័រនេះបានទេ។ ក្រោយ Paul សម្រេច សូមកែទ្រព្យដើម្បីធ្វើបច្ចុប្បន្នភាពទីតាំង ឬស្ថានភាព។'],
@@ -1043,6 +1046,7 @@ async function _saveAsset(){
     const old=assets.find(x=>x.code===editCode);if(!old){cancelEdit(true);closeM('m-form');return toast(L('這筆資產已不存在（可能已被刪除）','This asset no longer exists (it may have been deleted)','ទ្រព្យនេះលែងមាន (ប្រហែលត្រូវបានលុប)'),'err');}
     data.code=editCode;data.id=old.id||editCode;data.createdAt=old.createdAt||old.purchaseDate||_localTS();data.recordedBy=old.recordedBy||by;data.lastEditedBy=by;data.updatedAt=_localTS();
     data.history=[...(old.history||[]),{type:'edit',date:_localTS(),actor:by,before:assetSnapshot(old),after:assetSnapshot(data)}];
+    /* 11/29 照片標準：換了新照片，舊照片退到「以前的標準照」，不覆蓋掉 */{const prevPh=photos[editCode];if(prevPh&&formPhoto&&prevPh!==formPhoto){const h=Array.isArray(old.photoHist)?old.photoHist.slice():[];if(h.indexOf(prevPh)<0)h.unshift(prevPh);data.photoHist=h;}}
     assets=assets.map(a=>a.code===editCode?Object.assign({},a,data):a);photos[editCode]=formPhoto||undefined;if(!formPhoto)delete photos[editCode];
   }else{
     const t=document.getElementById('f-ct').value,nc=genCode(t);
@@ -1065,6 +1069,7 @@ function openDetail(code){
   viewCode=code;const p=photos[code];
   let html=`<div class="dcode">${esc(a.code)}</div>`;
   if(p)html+=`<img src="${esc(photoSrc(p))}" class="dphoto" alt="" onclick="lightbox(photos['${esc(code)}'])">`;
+  html+=`<div style="margin:-6px 0 12px"><button class="btn-sec" onclick="assetManagePhotos('${esc(code)}')">🖼 ${esc(L('照片管理（主照片／以前的標準照／匯入匯出）','Photos (main / earlier / import-export)','គ្រប់គ្រងរូប'))}${(a.photoHist||[]).length?' · 🕘 '+a.photoHist.length:''}</button></div>`;
   if(a.status!=='disposed'){
     html+=`<div style="margin-bottom:13px"><div style="font-size:10px;font-weight:700;color:var(--tx3);text-transform:uppercase;margin-bottom:6px">⚡ ${esc(L('快速狀態','Quick status','ស្ថានភាពរហ័ស'))}</div><div class="sts-chips">`;
     ST_KEYS.filter(k=>k!=='disposed').forEach(k=>{const on=k===a.status;html+=`<button class="sts-chip" onclick="quickSt('${esc(code)}','${k}')" style="${on?'background:#1d4ed8;color:#fff;border-color:#1d4ed8':'background:#f8fafc;border-color:#cbd5e1;color:#475569'}">${esc(stLabel(k))}</button>`});
@@ -1086,6 +1091,28 @@ function openDetail(code){
   }
   document.getElementById('m-db').innerHTML=html;
   openM('m-det');
+}
+/* 2026-11-29 Paul：照片標準（新照片當主照片、舊的退到以前的標準照、可設回、一次刪一張、匯入 zip/Excel/PDF/Word/JPG/msg、匯出 ZIP）。元件按了才載入，不拖慢開頁 */
+const _assetLoaded={};function assetLoad(u){return _assetLoaded[u]||(_assetLoaded[u]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>{delete _assetLoaded[u];rej(new Error('load '+u))};document.head.appendChild(s)}));}
+function assetPhotoItem(a){return {photos:[photos[a.code]].filter(Boolean),photoHist:Array.isArray(a.photoHist)?a.photoHist.slice():[],photoStage:Object.assign({},a.photoStage||{})};}
+function assetPhotoBack(a,it){if(it.photos[0])photos[a.code]=it.photos[0];else delete photos[a.code];a.photoHist=it.photoHist;a.photoStage=it.photoStage;a.updatedAt=_localTS();}
+async function assetManagePhotos(code){
+  try{await assetLoad('./vrt-photo-std-v1.js?v=20261129a');}catch(e){return toast('⚠ '+L('照片元件載入失敗','Photo tool failed to load','មិនអាចផ្ទុក'),'err');}
+  const a=assets.find(x=>x.code===code);if(!a)return;const it=assetPhotoItem(a);
+  VRTPhotoStd.manage(it,{title:L('資產照片','Asset photos','រូបទ្រព្យ'),code:code,L:L,max:1,
+    compress:f=>(typeof GC!=='undefined'&&GC.photo&&GC.photo.compress)?GC.photo.compress(f,1024,0.7):VRTPhotoStd.compress(f,1024,0.8),
+    onChange:()=>{assetPhotoBack(a,it);saveLocal();render();saveToGAS();},onImport:assetImportPhotos});
+}
+async function assetImportPhotos(){
+  try{await assetLoad('./vrt-photo-std-v1.js?v=20261129a');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-photo-chart-v1.js?v=20261129a');}catch(e){return toast('⚠ '+L('照片元件載入失敗','Photo tool failed to load','មិនអាចផ្ទុក'),'err');}
+  VRTPhotoChart.open({L:L,title:L('資產照片匯入','Asset photo import','នាំចូលរូបទ្រព្យ'),items:()=>assets,keyOf:a=>a.code,labelOf:a=>a.name||'',maxW:1024,
+    apply:(a,d,x)=>{const it=assetPhotoItem(a);const ok=VRTPhotoStd.add(it,d,{max:1,stage:x&&x.stage,old:x&&x.old});if(ok)assetPhotoBack(a,it);return ok;},
+    done:async n=>{if(!n)return;saveLocal();render();await saveToGAS();}});
+}
+async function assetExportPhotos(){
+  try{await assetLoad('./vrt-photo-std-v1.js?v=20261129a');}catch(e){return;}
+  const list=assets.filter(a=>photos[a.code]||(a.photoHist||[]).length).map(a=>({code:a.code,item:assetPhotoItem(a)}));
+  const r=await VRTPhotoStd.exportZip(list,'Asset_photos_'+_localTS().slice(0,10));toast(r.n?'✅ '+L('已匯出 '+r.n+' 張照片','Exported '+r.n+' photos','បាននាំចេញ '+r.n):'⚠ '+L('沒有照片','No photos','គ្មានរូប'),r.n?'ok':'warn');
 }
 async function quickSt(code,k){
   const by=storedActor()||'—';
@@ -1854,8 +1881,9 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
     const d=await GC.ItemPage.pickPhoto({max:1024,quality:0.72});if(!d)return;
     const cur=find(a.code);if(!cur)return;
     const by=storedActor()||'—',now=_localTS(),had=!!photos[cur.code];
+    const prevPh=photos[cur.code],ph0=Array.isArray(cur.photoHist)?cur.photoHist.slice():[];if(prevPh&&prevPh!==d&&ph0.indexOf(prevPh)<0)ph0.unshift(prevPh);/* 11/29 照片標準：舊照片退到以前的標準照 */
     photos[cur.code]=d;
-    assets=assets.map(x=>x.code!==cur.code?x:Object.assign({},x,{updatedAt:now,lastEditedBy:by,history:[...(x.history||[]),{type:'edit',date:now,actor:by,before:{photo:had?'📷':''},after:{photo:'📷 '+now.slice(0,10)}}]}));
+    assets=assets.map(x=>x.code!==cur.code?x:Object.assign({},x,{photoHist:ph0,updatedAt:now,lastEditedBy:by,history:[...(x.history||[]),{type:'edit',date:now,actor:by,before:{photo:had?'📷':''},after:{photo:'📷 '+now.slice(0,10)}}]}));
     render();toast('📷 '+L3('照片已存','Photo saved','បានរក្សាទុករូបថត')+': '+cur.code,'ok');
     await saveToGAS();
   }
@@ -1893,11 +1921,13 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
         const hs=[...(a.history||[])].reverse();
         if(!hs.length)return '<div class="gip-empty">'+esc(L3('還沒有異動紀錄','No history yet','មិនទាន់មានប្រវត្តិ'))+'</div>';
         return '<div class="gip-hist">'+hs.map(h=>'<div class="gip-h '+(HIST_TONE[h.type]||'')+'"><div class="d">'+esc(String(h.date||'').slice(0,16))+' · '+esc(histTypeLabel(h.type))+'</div><div class="t">'+esc(describeHistory(h))+'</div></div>').join('')+'</div>';}},
-      {id:'photo',icon:'📷',label:()=>L3('照片','Photo','រូបថត'),count:a=>photos[a.code]?1:0,render:a=>{
+      {id:'photo',icon:'📷',label:()=>L3('照片','Photo','រូបថត'),count:a=>(photos[a.code]?1:0)+((a.photoHist||[]).length),render:a=>{
         const p=photos[a.code];
         return (p?'<img class="gip-big" src="'+esc(photoSrc(p))+'" alt="" data-gip-act="viewPhoto"><div class="gip-cap">⭐ '+esc(L3('標準照（點開放大）','Standard photo (tap to enlarge)','រូបស្តង់ដារ'))+'</div>'
           :'<div class="gip-bigempty" role="button" data-gip-act="addPhoto"><b>📷</b>'+esc(L3('這項還沒有照片，點這裡拍或選照片','No photo yet — tap to take or choose one','មិនទាន់មានរូប ចុចដើម្បីថត'))+'</div>')+
-          '<div class="gip-acts" style="margin-top:12px"><button type="button" class="gip-btn pri full" data-gip-act="addPhoto">📷 '+esc(p?L3('換照片（拍照／選照片）','Replace photo (camera / file)','ប្តូររូប'):L3('拍照／選照片','Take / choose photo','ថត / ជ្រើសរូប'))+'</button></div>';}},
+          '<div class="gip-acts" style="margin-top:12px"><button type="button" class="gip-btn pri full" data-gip-act="addPhoto">📷 '+esc(p?L3('換照片（拍照／選照片）','Replace photo (camera / file)','ប្តូររូប'):L3('拍照／選照片','Take / choose photo','ថត / ជ្រើសរូប'))+'</button>'+
+          '<button type="button" class="gip-btn full" onclick="assetManagePhotos(\''+esc(a.code)+'\')">🖼 '+esc(L3('照片管理（以前的標準照・設回主照片・匯入匯出）','Manage photos (earlier · set main · import/export)','គ្រប់គ្រងរូប'))+'</button></div>'+
+          ((a.photoHist||[]).length?'<div class="gip-cap" style="margin-top:10px">🕘 '+esc(L3('以前的標準照','Earlier standard photos','រូបស្តង់ដារមុន'))+' · '+a.photoHist.length+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+a.photoHist.slice(0,8).map(h=>'<img src="'+esc(photoSrc(h))+'" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;cursor:zoom-in" onclick="lightbox(this.getAttribute(\'data-p\'))" data-p="'+esc(h)+'">').join('')+'</div>':'');}},
       {id:'link',icon:'🔗',label:()=>L3('共用','Shared','ចែករំលែក'),count:a=>window.ItemLinks?ItemLinks.find([a.code],'asset').length:0,render:a=>{
         if(!window.ItemLinks)return '';
         ItemLinks.lang=()=>{const t=L3('zh','en','km');return t;};
