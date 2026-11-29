@@ -339,7 +339,20 @@
     },350);
   }
   doc.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('.ct-name-link');if(!el)return;e.preventDefault();e.stopPropagation();openPerson(el.dataset.ctName);},true);
+  /* 共用員工卡（PSJLinks.empCard）加一段：這個人負責的清潔區域（Paul 11/29：各平台卡片一致、互相連） */
+  function regSection(n) {
+    if (!g.PSJLinks || !g.PSJLinks.addSection) { if ((n||0) < 20) setTimeout(()=>regSection((n||0)+1), 1500); return; }
+    if (g.__gcSec) return; g.__gcSec = 1;
+    g.PSJLinks.addSection(async e => { try { await load(); const locs=(db().locations||[]).filter(l=>l&&!l._deleted); const id=String(e.no).replace(/^0+/,'');
+      const mine=locs.filter(l=>refs(l).some(r=>{const p=person(r);return p&&String(p.id).replace(/^0+/,'')===id;}));
+      const recs=(db().records||[]).filter(r=>r&&!r._deleted&&(()=>{const p=person(name(r.cleaner));return p&&String(p.id).replace(/^0+/,'')===id;})()).slice(-5).reverse();
+      if(!mine.length&&!recs.length) return '';
+      return '<b>🧹 '+L('負責清潔區域','Cleaning areas','តំបន់សម្អាត')+'</b><div style="margin-top:6px;line-height:2">'+(mine.map(l=>'<span style="display:inline-block;margin:0 8px 0 0;padding:2px 8px;border-radius:99px;background:#ecfdf5">'+E(l.name||l.label||l.id)+'</span>').join('')||'—')+'</div>'+
+        (recs.length?'<div style="font-size:12px;color:#64748b;margin-top:6px">'+L('最近清潔紀錄：','Recent records: ','')+recs.map(r=>E((r.date||'')+' '+((locs.find(l=>l.id===r.locId)||{}).name||r.locId||''))).join('、')+'</div>':'');
+    } catch(_) { return ''; } });
+  }
   function setup() {
+    regSection(0);
     areaButtons();
     try{new MutationObserver(linkNames).observe(doc.body,{childList:true,subtree:true});linkNames();}catch(_){}
     // Opening the module reads local HR once. Network access is lazy on the people page.
