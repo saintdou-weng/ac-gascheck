@@ -711,7 +711,10 @@ const DEPTS = ['warehouse','cutting','workshop','finished','marking','qc','dorm_
 const DEPT_LABEL = {warehouse:['倉庫','Warehouse','ឃ្លាំង'],cutting:['裁剪','Cutting','ផ្នែកកាត់'],workshop:['車間','Sewing workshop','រោងដេរ'],finished:['成品','Finished goods','ផលិតផលសម្រេច'],marking:['馬克','Marking','ផ្នែកគូសលំនាំ'],qc:['品管','QC','ត្រួតពិនិត្យគុណភាព'],dorm_foreign:['外籍宿舍','Foreign staff dorm','អន្តេវាសិកដ្ឋានបុគ្គលិកបរទេស'],dorm_local:['當地宿舍','Local staff dorm','អន្តេវាសិកដ្ឋានបុគ្គលិកក្នុងស្រុក'],office:['辦公室','Office','ការិយាល័យ'],admin:['行政中心','Admin Center','មជ្ឈមណ្ឌលរដ្ឋបាល']};
 const DEPT_ALIAS = {'倉庫':'warehouse','裁剪':'cutting','車間':'workshop','成品':'finished','馬克':'marking','品管':'qc','外籍宿舍':'dorm_foreign','外籍人員宿舍':'dorm_foreign','當地宿舍':'dorm_local','當地人員宿舍':'dorm_local','辦公室':'office','行政中心':'admin','warehouse':'warehouse','cutting':'cutting','workshop':'workshop','sewing workshop':'workshop','finished goods':'finished','marking':'marking','qc':'qc','foreign staff dorm':'dorm_foreign','foreign dorm':'dorm_foreign','local staff dorm':'dorm_local','local dorm':'dorm_local','office':'office','admin center':'admin','admin center (ac)':'admin'};
 function deptCode(v){ const s=String(v==null?'':v).trim(); if(!s) return ''; if(DEPT_LABEL[s]) return s; const hit=DEPT_ALIAS[s]||DEPT_ALIAS[s.toLowerCase()]; if(hit) return hit; const low=s.toLowerCase(); for(const k of DEPTS){ if(DEPT_LABEL[k].some(x=>x.toLowerCase()===low)) return k; } return s; }
-function deptLabelIn(v,l){ const c=deptCode(v), x=DEPT_LABEL[c]; if(!x) return String(v||''); return l ? (typeof GC!=='undefined'&&GC.telegram&&GC.telegram.text ? GC.telegram.text(x[0],x[1],x[2],l) : x[1]) : L(x[0],x[1],x[2]); }
+/* 11/29 Paul：鑰匙分「管理部／生產部／宿舍」再細分；每個部門一個圖示，名稱前面加大類 */
+const DEPT_ICON={admin:'🏢',office:'💼',workshop:'🧵',cutting:'✂️',marking:'📐',qc:'🔍',finished:'📦',warehouse:'🏭',dorm_foreign:'🏠',dorm_local:'🏘️'};
+const DEPT_GROUP={admin:['管理部','Admin','រដ្ឋបាល'],office:['管理部','Admin','រដ្ឋបាល'],workshop:['生產部','Production','ផលិតកម្ម'],cutting:['生產部','Production','ផលិតកម្ម'],marking:['生產部','Production','ផលិតកម្ម'],qc:['生產部','Production','ផលិតកម្ម'],finished:['生產部','Production','ផលិតកម្ម'],warehouse:['生產部','Production','ផលិតកម្ម'],dorm_foreign:['宿舍','Dormitory','អន្តេវាសិកដ្ឋាន'],dorm_local:['宿舍','Dormitory','អន្តេវាសិកដ្ឋាន']};
+function deptLabelIn(v,l){ const c=deptCode(v), x=DEPT_LABEL[c]; if(!x) return String(v||''); const ic=DEPT_ICON[c]?DEPT_ICON[c]+' ':'', g=DEPT_GROUP[c]; const pick=a=>l ? (typeof GC!=='undefined'&&GC.telegram&&GC.telegram.text ? GC.telegram.text(a[0],a[1],a[2],l) : a[1]) : L(a[0],a[1],a[2]); return ic+(g?pick(g)+' › ':'')+pick(x); }
 function deptLabel(v){ return deptLabelIn(v); }
 const DEPT_COLORS = {warehouse:'#3498db',cutting:'#e67e22',workshop:'#9b59b6',finished:'#27ae60',marking:'#e91e63',qc:'#00bcd4',dorm_foreign:'#ff5722',dorm_local:'#795548',office:'#607d8b',admin:'#f44336'};
 function deptColor(v){ return DEPT_COLORS[deptCode(v)]||'#888'; }
@@ -1521,6 +1524,7 @@ window.updateRecord = updateRecord;
     XLSX.utils.book_append_sheet(wb,ws,tx('鑰匙名單','Key Master','បញ្ជីសោ'));XLSX.writeFile(wb,'VRT_Key_Master_'+today()+'.xlsx');
     showToast('✅ '+tx('已匯出鑰匙名單','Key list exported','បាននាំចេញបញ្ជីសោ'),'success');
   }
+
   function cloudRead(){
     const moves=(records||[]).concat(window.KEY_V29&&KEY_V29.tombstones?KEY_V29.tombstones():[]);
     return moves.concat(rawMaster().map(m=>Object.assign({},m,{id:'master:'+m.id,masterId:m.id,_syncKind:'key_master',issue_date:String(m.updatedAt||today()).slice(0,10)})));
