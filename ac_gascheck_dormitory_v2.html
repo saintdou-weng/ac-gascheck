@@ -384,6 +384,18 @@ select.fi{cursor:pointer}
     <label class="imp-lbl"><span data-i="btn-import">📥 匯入</span><input type="file" accept=".xlsx,.xls" style="display:none" onchange="roster.importXL(this)"></label>
   </div>
   <!-- 2026-11-29 Paul：外籍／本地宿舍分開列，房號都要列；房間歷史（誰住哪房、何時入住／搬出）留存 -->
+  <!-- 2026-11-29 Paul：在住名單跟檢查一樣分外籍／當地；可看某日／週／月／年住過誰 -->
+  <div class="loc-tabs" id="dr-kind-tabs" style="align-items:center">
+    <div class="loc-tab" data-k="expat" onclick="dormRooms.setKind('expat')">🏢 <span data-i="loc-foreignDorm">外籍宿舍</span></div>
+    <div class="loc-tab" data-k="local" onclick="dormRooms.setKind('local')">🏘️ <span data-i="loc-localDorm">當地宿舍</span></div>
+    <div class="loc-tab" data-k="" onclick="dormRooms.setKind('')">📋 <span data-i="all">全部</span></div>
+    <span style="flex:1"></span>
+    <select id="dr-p-per" onchange="dormRooms.setPer()" style="font-size:11px;padding:5px 7px;border:1px solid var(--bdr);border-radius:7px;background:var(--sur);color:inherit"><option value="cur" data-i="dr-per-cur">目前在住</option><option value="d" data-i="dr-per-d">某一天</option><option value="w" data-i="dr-per-w">某一週</option><option value="m" data-i="dr-per-mm">某個月</option><option value="y" data-i="dr-per-yy">某一年</option></select>
+    <input type="date" id="dr-p-date" onchange="dormRooms.setPer()" style="font-size:11px;padding:4px 6px;border:1px solid var(--bdr);border-radius:7px;background:var(--sur);color:inherit" hidden>
+  </div>
+  <div class="card" id="dr-per-card" hidden><div class="ch"><span class="ch-ic">🗓️</span><span class="ch-tl" id="dr-per-title"></span></div>
+    <div class="tw"><table class="rt"><thead><tr><th>#</th><th data-i="dr-dorm">宿舍</th><th data-i="th-room">房號</th><th data-i="th-name">姓名</th><th data-i="th-id">工號</th><th data-i="dr-from">入住</th><th data-i="dr-to">搬出</th></tr></thead><tbody id="dr-per-body"></tbody></table></div>
+    <div class="dr-note" data-i="dr-per-tip">依房間歷史推算：本地看已核准的入住／搬出申請，外籍看房間歷史登記。</div></div>
   <div class="rsg" id="dr-kpi">
     <div class="rsc"><div class="rsv" id="rs-expat">0</div><div class="rsl">🏢 <span data-i="loc-foreignDorm">外籍宿舍</span></div></div>
     <div class="rsc"><div class="rsv" id="rs-local">0</div><div class="rsl">🏘️ <span data-i="loc-localDorm">當地宿舍</span></div></div>
@@ -397,7 +409,7 @@ select.fi{cursor:pointer}
     </tr></thead><tbody id="roster-expat-body"></tbody></table></div>
     <div class="dr-note" id="dr-expat-src"></div>
   </div>
-  <div class="card"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span></div>
+  <div class="card" id="dr-local-card"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span></div>
     <div class="tw"><table class="rt"><thead><tr>
       <th>#</th><th data-i="th-name">姓名</th><th data-i="f-gender">性別</th><th data-i="th-id">工號</th><th data-i="th-dept">部門</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="f-phone">電話</th><th></th>
     </tr></thead><tbody id="roster-body"></tbody></table></div>
@@ -2957,7 +2969,7 @@ function buildDormTelegram(opt){
 var dormRooms=(()=>{
   const TXT={
     'dr-noroom':['未登記房號','No room recorded','មិនទាន់កត់លេខបន្ទប់'],'dr-hist-n':['歷史筆數','History rows','ប្រវត្តិ'],
-    'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],'dr-out-unk':['已搬出（日期待查）','Moved out (date unknown)','បានចេញ (មិនដឹងថ្ងៃ)'],
+    'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],'dr-per-d':['某一天','A day','មួយថ្ងៃ'],'dr-per-w':['某一週','A week','មួយសប្តាហ៍'],'dr-per-mm':['某個月','A month','មួយខែ'],'dr-per-yy':['某一年','A year','មួយឆ្នាំ'],'dr-per-tip':['依房間歷史推算：本地看已核准的入住／搬出申請，外籍看房間歷史登記。','From room history: local = approved move-in/out, expat = room history entries.','ពីប្រវត្តិបន្ទប់'],'dr-per-ttl':['{p} 住過的人','Residents during {p}','អ្នកស្នាក់នៅ {p}'],'dr-out-unk':['已搬出（日期待查）','Moved out (date unknown)','បានចេញ (មិនដឹងថ្ងៃ)'],
     'dr-incl-left':['含已離職','Include left','រួមអ្នកឈប់'],'dr-pos':['職位','Position','មុខតំណែង'],'dr-contract':['合同起迄','Contract','កិច្ចសន្យា'],
     'dr-join':['入職','Joined','ចូលធ្វើការ'],'dr-leave':['離職','Left','ឈប់'],'dr-hist-title':['房間歷史（誰住哪房、何時入住／搬出）','Room history (who, which room, when)','ប្រវត្តិបន្ទប់'],
     'dr-per-all':['全部期間','All time','គ្រប់ពេល'],'dr-per-cur':['目前在住','Living now','កំពុងស្នាក់នៅ'],'dr-per-y':['今年','This year','ឆ្នាំនេះ'],'dr-per-m':['本月','This month','ខែនេះ'],
@@ -3060,10 +3072,26 @@ var dormRooms=(()=>{
       <td>${h.src==='auto'?'':`<button class="dr-mv" onclick="dormRooms.edit(${qa(h.id)})">✏️</button> <button class="dr-mv" onclick="dormRooms.del(${qa(h.id)})">✕</button>`}</td></tr>`).join('')
       :`<tr><td colspan="10" class="es"><span class="esi">🕘</span>${esc(T('dr-empty'))}</td></tr>`;
   };
+  /* 外籍／當地切換＋某日／週／月／年住過誰 */
+  let KIND='';
+  const perRange=()=>{const per=($('dr-p-per')||{}).value||'cur';if(per==='cur')return null;const di=$('dr-p-date');let d=(di&&di.value)||today();const dt=new Date(d+'T00:00:00'),f2=x=>x.toISOString().slice(0,10);
+    if(per==='d')return {per,from:d,to:d,lab:d};
+    if(per==='w'){const wd=(dt.getDay()+6)%7,a=new Date(dt.getTime()-wd*864e5),b=new Date(a.getTime()+6*864e5);return {per,from:f2(a),to:f2(b),lab:f2(a)+' ~ '+f2(b)};}
+    if(per==='m'){const m=d.slice(0,7);return {per,from:m+'-01',to:m+'-31',lab:m};}
+    return {per,from:d.slice(0,4)+'-01-01',to:d.slice(0,4)+'-12-31',lab:d.slice(0,4)};};
+  const applyView=()=>{document.querySelectorAll('#dr-kind-tabs .loc-tab').forEach(t=>t.classList.toggle('active',t.dataset.k===KIND));
+    const R=perRange(),cur=!R,show=(id,v)=>{const e=$(id);if(e)e.hidden=!v;};
+    show('dr-p-date',!cur);show('dr-per-card',!cur);show('dr-expat-card',cur&&KIND!=='local');show('dr-local-card',cur&&KIND!=='expat');
+    if(R){const tb=$('dr-per-body');const rows=allHist().filter(h=>(!KIND||h.kind===KIND)&&String(h.from||'0000')<=R.to&&String(h.to==='?'?(h.from||'0000'):(h.to||'9999'))>=R.from)
+        .sort((a,b)=>(a.kind>b.kind?1:a.kind<b.kind?-1:0)||String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
+      const tl=$('dr-per-title');if(tl)tl.textContent=T('dr-per-ttl',{p:R.lab})+'（'+rows.length+'）';
+      if(tb)tb.innerHTML=rows.length?rows.map((h,i)=>`<tr><td>${i+1}</td><td>${h.kind==='expat'?'🏢 ':'🏘️ '}${esc(dormLocLabel(KS[h.kind]))}</td><td>${roomTag(h.room)}</td><td><strong>${esc(h.name)}</strong></td><td>${esc(h.idNo||'')}</td><td>${esc(h.from||'—')}</td><td>${h.to==='?'?esc(T('dr-out-unk')):esc(h.to||T('dr-per-cur'))}</td></tr>`).join(''):`<tr><td colspan="7" class="es"><span class="esi">🗓️</span>${esc(T('dr-empty'))}</td></tr>`;}};
+  const setKind=k=>{KIND=k;applyView();};
+  const setPer=()=>{const di=$('dr-p-date');if(di&&!di.value)di.value=today();applyView();};
   const render=()=>{
     const ne=renderExpat(),lr=fillLocalRooms();
     sv2('rs-expat',ne);sv2('rs-local',lr.n);sv2('rs-noroom',lr.no+expatRows.filter(p=>!p.left&&!p.cur).length);
-    renderHist();fillLists();try{i18n.apply(document.getElementById('pane-roster'));}catch(e){}
+    renderHist();fillLists();applyView();try{i18n.apply(document.getElementById('pane-roster'));}catch(e){}
   };
   const fillLists=()=>{
     const dn=document.getElementById('dr-names'),dl=document.getElementById('dr-roomlist');if(!dn||!dl)return;
@@ -3133,7 +3161,7 @@ var dormRooms=(()=>{
   if(typeof dormRerenderAll==='function'){const _rr=dormRerenderAll;window.dormRerenderAll=function(){const r=_rr.apply(this,arguments);try{render();}catch(e){}return r;};}
   window.addEventListener('storage',e=>{if(e.key&&/^vrt_(employees|contracts|terminations)$/.test(e.key))try{render();}catch(x){}});
   setTimeout(()=>{try{render();}catch(e){console.warn('dormRooms',e);}schedule(2500);},300);
-  return {render,renderHist,openForm,closeForm,saveForm,move,edit,del,exportXL,importXL,sync,expats,allHist};
+  return {render,renderHist,setKind,setPer,openForm,closeForm,saveForm,move,edit,del,exportXL,importXL,sync,expats,allHist};
 })();
 </script>
 <script src="./gc-compact.js?v=20261126a"></script>
