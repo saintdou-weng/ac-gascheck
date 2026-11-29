@@ -2957,7 +2957,7 @@ function buildDormTelegram(opt){
 var dormRooms=(()=>{
   const TXT={
     'dr-noroom':['未登記房號','No room recorded','មិនទាន់កត់លេខបន្ទប់'],'dr-hist-n':['歷史筆數','History rows','ប្រវត្តិ'],
-    'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],
+    'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],'dr-out-unk':['已搬出（日期待查）','Moved out (date unknown)','បានចេញ (មិនដឹងថ្ងៃ)'],
     'dr-incl-left':['含已離職','Include left','រួមអ្នកឈប់'],'dr-pos':['職位','Position','មុខតំណែង'],'dr-contract':['合同起迄','Contract','កិច្ចសន្យា'],
     'dr-join':['入職','Joined','ចូលធ្វើការ'],'dr-leave':['離職','Left','ឈប់'],'dr-hist-title':['房間歷史（誰住哪房、何時入住／搬出）','Room history (who, which room, when)','ប្រវត្តិបន្ទប់'],
     'dr-per-all':['全部期間','All time','គ្រប់ពេល'],'dr-per-cur':['目前在住','Living now','កំពុងស្នាក់នៅ'],'dr-per-y':['今年','This year','ឆ្នាំនេះ'],'dr-per-m':['本月','This month','ខែនេះ'],
@@ -3039,9 +3039,9 @@ var dormRooms=(()=>{
         if(h&&h.room)c[5].innerHTML=roomTag(h.room);else{c[5].innerHTML=roomTag('');no++;}}});
     return {n,no};
   };
-  const inPer=(h,per)=>{const td=today(),f=h.from||'0000',t=h.to||'9999';if(per==='cur')return !h.to||h.to>=td;if(per==='y'){const y=td.slice(0,4);return f<=y+'-12-31'&&t>=y+'-01-01';}
+  const inPer=(h,per)=>{const td=today(),f=h.from||'0000',t=h.to==='?'?(h.from||'0000'):(h.to||'9999');if(per==='cur')return !h.to||(h.to!=='?'&&h.to>=td);if(per==='y'){const y=td.slice(0,4);return f<=y+'-12-31'&&t>=y+'-01-01';}
     if(per==='m'){const m=td.slice(0,7);return f<=m+'-31'&&t>=m+'-01';}return true;};
-  const days=h=>{if(!h.from)return '';const a=Date.parse(h.from),b=Date.parse(h.to||today());return isNaN(a)||isNaN(b)?'':Math.max(0,Math.round((b-a)/864e5));};
+  const days=h=>{if(!h.from||h.to==='?')return '';const a=Date.parse(h.from),b=Date.parse(h.to||today());return isNaN(a)||isNaN(b)?'':Math.max(0,Math.round((b-a)/864e5));};
   let histRows=[];
   const renderHist=()=>{
     const tb=document.getElementById('dr-hist-body');if(!tb)return;
@@ -3050,12 +3050,12 @@ var dormRooms=(()=>{
     if(ysel){const cur=ysel.value,ys=new Set();all.forEach(h=>{[h.from,h.to].forEach(d=>{if(d)ys.add(d.slice(0,4));});});
       ysel.innerHTML='<option value="">'+esc(T('dr-all-years'))+'</option>'+Array.from(ys).sort().reverse().map(y=>`<option${y===cur?' selected':''}>${y}</option>`).join('');}
     const y=ysel?ysel.value:'';
-    histRows=all.filter(h=>(!kind||h.kind===kind)&&inPer(h,per)&&(!y||(String(h.from||'0000')<=y+'-12-31'&&String(h.to||'9999')>=y+'-01-01'))&&(!q||nn(h.name+h.room+h.idNo+(h.note||'')).indexOf(q)>=0))
+    histRows=all.filter(h=>(!kind||h.kind===kind)&&inPer(h,per)&&(!y||(String(h.from||'0000')<=y+'-12-31'&&String(h.to==='?'?(h.from||'0000'):(h.to||'9999'))>=y+'-01-01'))&&(!q||nn(h.name+h.room+h.idNo+(h.note||'')).indexOf(q)>=0))
       .sort((a,b)=>String(b.from||b.to).localeCompare(String(a.from||a.to))||String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
     sv2('rs-hist',all.length);
     tb.innerHTML=histRows.length?histRows.map((h,i)=>`<tr>
       <td>${i+1}</td><td>${h.kind==='expat'?'🏢 ':'🏘️ '}${esc(dormLocLabel(KS[h.kind]))}</td><td>${roomTag(h.room)}</td><td><strong>${esc(h.name)}</strong></td><td>${esc(h.idNo||'')}</td>
-      <td>${esc(h.from||'—')}</td><td>${h.to?esc(h.to):'<b style="color:var(--grn,#1a7f37)">'+esc(T('dr-per-cur'))+'</b>'}</td><td>${days(h)}</td>
+      <td>${esc(h.from||'—')}</td><td>${h.to==='?'?'<span class="dr-none">'+esc(T('dr-out-unk'))+'</span>':h.to?esc(h.to):'<b style="color:var(--grn,#1a7f37)">'+esc(T('dr-per-cur'))+'</b>'}</td><td>${days(h)}</td>
       <td>${esc(T(h.src==='auto'?'dr-auto':h.src==='import'?'dr-import':'dr-manual'))}${h.note?' · '+esc(h.note):''}</td>
       <td>${h.src==='auto'?'':`<button class="dr-mv" onclick="dormRooms.edit(${qa(h.id)})">✏️</button> <button class="dr-mv" onclick="dormRooms.del(${qa(h.id)})">✕</button>`}</td></tr>`).join('')
       :`<tr><td colspan="10" class="es"><span class="esi">🕘</span>${esc(T('dr-empty'))}</td></tr>`;
@@ -3085,7 +3085,7 @@ var dormRooms=(()=>{
   const saveForm=()=>{
     const r={kind:$('dr-i-kind').value==='local'?'local':'expat',name:$('dr-i-name').value.trim(),idNo:$('dr-i-id').value.trim(),room:$('dr-i-room').value.trim().replace(/^(\d{3})$/,'$1'),from:$('dr-i-from').value,to:$('dr-i-to').value,note:$('dr-i-note').value.trim()};
     if(!r.name||!r.room||!r.from){toast(T('dr-need'),'warning');return;}
-    if(r.to&&r.to<r.from){toast(T('dr-bad-range'),'warning');return;}
+    if(r.to&&r.to!=='?'&&r.to<r.from){toast(T('dr-bad-range'),'warning');return;}
     const list=store(),ts=stamp();
     if(moveFrom){const o=list.find(x=>x.id===moveFrom.id);if(o&&!o.to){o.to=r.from;o.updatedAt=ts;}}
     if(editId){const o=list.find(x=>x.id===editId);if(o)Object.assign(o,r,{updatedAt:ts});}
@@ -3110,7 +3110,7 @@ var dormRooms=(()=>{
       const list=store(),ts=stamp();let n=0;
       aoa.slice(1).forEach(row=>{const g=k=>ci[k]>=0?String(row[ci[k]]==null?'':row[ci[k]]).trim():'';const name=g('n'),room=g('r');if(!name||!room)return;
         const kind=/本地|當地|local|ក្នុង/i.test(g('k'))?'local':/外|expat|foreign|បរទេស/i.test(g('k'))?'expat':(/^[A-Za-z]-?\d/.test(room)?'local':'expat');
-        const r={kind,name,idNo:g('i'),room,from:d10(ci.f>=0?row[ci.f]:''),to:d10(ci.t>=0?row[ci.t]:''),note:g('o')};
+        const r={kind,name,idNo:g('i'),room,from:d10(ci.f>=0?row[ci.f]:''),to:(ci.t>=0&&/^\s*(\?|已搬出|left|moved)/i.test(String(row[ci.t])))?'?':d10(ci.t>=0?row[ci.t]:''),note:g('o')};
         const dup=list.find(x=>!x._deleted&&x.kind===r.kind&&nn(x.name)===nn(r.name)&&x.room===r.room&&x.from===r.from);
         if(dup){Object.assign(dup,r,{updatedAt:ts});}else list.push(Object.assign({id:'rh'+Date.now().toString(36)+(n)+Math.random().toString(36).slice(2,5),src:'import',createdAt:ts,updatedAt:ts},r));n++;});
       state.save();render();schedule();toast(T('dr-imported',{n}),'success');}catch(err){toast('❌ '+err.message,'error');}finally{inp.value='';}};
