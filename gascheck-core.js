@@ -1,4 +1,4 @@
-/* DEL-GUARD BEGIN — 人按刪除才要 Paul 核可 v2.0（2026-11-07）
+/* DEL-GUARD BEGIN — 人按刪除才要 Paul 核可 v2.2（2026-12-01：重複自動刪、Paul 本人裝置免核可）
  * 共用於 VRT HR、HRA-PAY、HRA Portal、GASCheck、GA-EXP、VRT ERP；原始檔在 psjhr/tools/del-guard.js，各平台貼在第一個載入的 js 最前面。
  * v1.0（11/6）把正常同步也當成刪除、一直私訊 Paul，11/7 停用；v2.0 照 Paul 的規則重做：
  *  1) 只攔「有人按了刪除」：刪除類動作（delete、deleteBatch、warnDelete、img_del、hr_photo_del…）
@@ -12,7 +12,7 @@
  */
 (function (g) {
   'use strict';
-  if (g.__delGuard) return; g.__delGuard = 2.1;
+  if (g.__delGuard) return; g.__delGuard = 2.2;
   var doc = g.document;
   var PSJHR_GAS = 'https://script.google.com/macros/s/AKfycbx9Pdt5vu_AcTHCrlLH4lcVONXS_VoE47SEjDUn7Iv27C2CRgoADRLpalVIJQHWBcqK/exec';
   var PSJHR_KEY = '12345';
@@ -34,7 +34,7 @@
   function onTap(e) { if (looksDelete(e.target)) markUser(); }
   if (doc) { doc.addEventListener('click', onTap, true); doc.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && looksDelete(e.target)) markUser(); }, true); doc.addEventListener('touchend', onTap, true); }
   if (typeof g.confirm === 'function') { var rc = g.confirm.bind(g); g.confirm = function (m) { var r = rc(m); if (r) markUser(); return r; }; }
-  function byUser() { return Date.now() - lastUser < 8000; }
+  function byUser() { return Date.now() - lastUser < 5000; }
 
   /* ---------- 小工具 ---------- */
   function hash(s) { var h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
@@ -92,6 +92,30 @@
     });
     return found;
   }
+  /* v2.2 2026-12-01 Paul：「重複的就刪，不是重複的保留；我沒法一個個按核」。
+     ① 要刪的那筆跟同一份清單裡另一筆內容一模一樣（不看編號、時間戳）→ 直接刪，不用問。
+     ② Paul 自己的裝置（名字是 Paul，或在 PSJHR 核可頁標記過）→ 他自己按的刪除直接生效。
+     ③ 其他（不是重複）→ 照舊等 Paul 核可，核可前雲端保留。 */
+  var SKIP = /^(id|_id|key|_k|sk|uid|rowid|row|_row|_rev|_v|_ts|ts|createdat|updatedat|syncedat|synced_at|modifiedat|savedat|at|time|timestamp|recordedby|createdby|updatedby|lasteditedby|by|device|_src|src|source|source_file|import_key|_deleted|deleted|history|photos?|photourl|_hash|hash)$/i;
+  function normV(v) { if (v == null) return ''; if (typeof v === 'object') { try { return JSON.stringify(v); } catch (_) { return ''; } } var t = String(v).trim().toLowerCase().replace(/\s+/g, ' '); if (/^\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}/.test(t)) t = t.slice(0, 10).replace(/[\/.]/g, '-').replace(/-(\d)(?=-|$)/g, '-0$1'); return t; }
+  function fp(r) { var ks = Object.keys(r).filter(function (k) { return !SKIP.test(k) && r[k] !== '' && r[k] != null; }).sort(); if (ks.length < 2) return ''; return ks.map(function (k) { return k.toLowerCase() + '=' + normV(r[k]); }).join('|'); }
+  function findRecs(ids) {
+    var want = {}; ids.forEach(function (x) { want[x] = 1; });
+    var out = {}, roots = [];
+    try { if (g.state && typeof g.state.db === 'function') roots.push(g.state.db()); } catch (_) {}
+    ['DB', 'STATE', 'S', 'DATA', 'APP'].forEach(function (k) { try { if (g[k] && typeof g[k] === 'object') roots.push(g[k]); } catch (_) {} });
+    roots.forEach(function (root) { Object.keys(root).forEach(function (k) { var arr = root[k]; if (!Array.isArray(arr) || arr.length > 200000) return;
+      for (var i = 0; i < arr.length; i++) { var r = arr[i]; if (!r || typeof r !== 'object') continue; var rid = String(r.id || r._id || r.key || r._k || r.sk || ''); if (rid && want[rid] && !out[rid]) out[rid] = { rec: r, arr: arr }; } }); });
+    return out;
+  }
+  function isDupOf(rec, arr) { var f = fp(rec); if (!f) return false; var rid = String(rec.id || rec._id || rec.key || rec._k || rec.sk || '');
+    for (var i = 0; i < arr.length; i++) { var o = arr[i]; if (!o || o === rec || typeof o !== 'object' || o._deleted === true || o._deleted === 'true' || o.deleted === true) continue; var oid = String(o.id || o._id || o.key || o._k || o.sk || ''); if (oid && oid === rid) continue; if (fp(o) === f) return true; }
+    return false; }
+  /* 'dup'＝全部都是重複；'keep'＝至少一筆不是重複；'unknown'＝頁面上找不到那幾筆 */
+  function dupState(ids) { if (!ids || !ids.length) return 'unknown'; var f = findRecs(ids), seen = 0; for (var i = 0; i < ids.length; i++) { var x = f[ids[i]]; if (!x) continue; seen++; if (!isDupOf(x.rec, x.arr)) return 'keep'; } return seen === ids.length ? 'dup' : 'unknown'; }
+  function isOwner() { if (LS.get('dg_owner', 0) === 1) return true; var w = String(LS.get('dg_who', '') || ''); return /^(paul\b|paul weng|翁聖儒|聖儒|翁)/i.test(w.trim()); }
+  var AUTO = LS.get('dg_auto_v1', []);
+  function logAuto(kind, c, items) { AUTO.unshift({ at: nowTxt(), kind: kind, plat: PLAT, page: PAGE, a: c.action, n: (c.ids || []).length, w: (items || []).slice(0, 3).join('；').slice(0, 160) }); AUTO = AUTO.slice(0, 200); LS.set('dg_auto_v1', AUTO); }
   function describe(p, ids) {
     var loc = findLocal(ids), lines = [];
     ids.forEach(function (id) { lines.push(loc[id] ? loc[id] : '（編號 ' + id + '）'); });
@@ -209,7 +233,8 @@
     var box = doc.createElement('div'); box.id = 'dg-list';
     box.style.cssText = 'position:fixed;inset:8% 8px auto 8px;max-height:80vh;overflow:auto;z-index:2147483000;background:#fff;color:#1f2937;border:1px solid #fdba74;border-radius:14px;padding:10px 12px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25)';
     var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🗑 這台裝置等 Paul 核可的刪除（' + keys.length + '）</b><button data-x style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button></div>' +
-      '<div style="color:#64748b;font-size:12px;margin-bottom:8px">核可前雲端資料都還在。「放棄」＝不刪了，只是把這個申請從這台裝置拿掉。</div>';
+      '<div style="color:#64748b;font-size:12px;margin-bottom:8px">重複的資料會自動刪；不是重複的才等 Paul 核可，核可前雲端資料都還在。「放棄」＝不刪了，只是把這個申請從這台裝置拿掉。</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button data-sweep style="border:0;background:#0f766e;color:#fff;border-radius:8px;padding:4px 10px">🧹 重複的刪、其餘保留</button><button data-dropall style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:4px 10px">全部放棄（資料保留）</button></div>';
     keys.forEach(function (k) { var r = REQ[k], d = OK.map[k]; var st = d && d.st === 'ok' ? '✅ 已核可' : d && d.st === 'no' ? '❌ 不核可' : '⏳ 等核可';
       var dt = new Date(r.at || 0); var when = dt.getFullYear() ? (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0') : '';
       var link = r.link || (APPROVE_PAGE + b64(JSON.stringify({ sig: k, p: r.plat || PLAT, pg: r.page || '', a: r.action, t: r.tool, w: ((r.who || '') + ' 要刪 ' + (r.items || []).length + ' 筆：' + (r.items || []).slice(0, 4).join('；')).slice(0, 200), at: when })));
@@ -217,7 +242,9 @@
         '<div style="color:#475569">' + esc(r.action) + '：' + esc((r.items || []).slice(0, 5).join('；') || (r.ids || []).slice(0, 5).join('、')) + ((r.items || r.ids || []).length > 5 ? '…共 ' + (r.items || r.ids).length + ' 筆' : '') + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:4px"><a href="' + esc(link) + '" target="_blank" rel="noopener" style="background:#0f766e;color:#fff;border-radius:8px;padding:3px 10px;text-decoration:none">✅／❌ 打開核可</a><button data-drop="' + esc(k) + '" style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:3px 10px">放棄這個申請（資料保留）</button></div></div>'; });
     box.innerHTML = h; doc.body.appendChild(box);
-    box.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) { box.remove(); return; } var b = e.target.closest('[data-drop]'); if (b) { delete REQ[b.getAttribute('data-drop')]; saveReq(); banner(); box.remove(); listPanel(); } });
+    box.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) { box.remove(); return; } if (e.target.closest('[data-sweep]')) { if (isOwner()) { Object.keys(REQ).forEach(function (k) { var r = REQ[k]; if (r && (r.plat || PLAT) === PLAT && dupState(r.ids || []) !== 'dup') { delete REQ[k]; } }); } sweep(); saveReq(); banner(); box.remove(); listPanel(); return; }
+      if (e.target.closest('[data-dropall]')) { Object.keys(REQ).forEach(function (k) { delete REQ[k]; }); saveReq(); banner(); box.remove(); return; }
+      var b = e.target.closest('[data-drop]'); if (b) { delete REQ[b.getAttribute('data-drop')]; saveReq(); banner(); box.remove(); listPanel(); } });
   }
 
   /* ---------- 攔截 fetch ---------- */
@@ -236,6 +263,11 @@
       return realFetch(input, init);
     }
     c.p = p;
+    var ds = 'unknown'; try { ds = dupState(c.ids); } catch (_) {}
+    if (ds === 'dup' || isOwner()) {
+      try { logAuto(ds === 'dup' ? '重複自動刪' : 'Paul 本人刪', c, describe(p, c.ids)); } catch (_) {}
+      return realFetch(input, init).then(function (res) { if (REQ[c.sig]) { delete REQ[c.sig]; saveReq(); banner(); } return res; });
+    }
     return refreshOK(false).then(function (map) {
       var d = map[c.sig];
       if (d && d.st === 'ok') return realFetch(input, init).then(function (res) { delete REQ[c.sig]; saveReq(); banner(); return res; });
@@ -246,9 +278,28 @@
   };
 
   /* 只有這台裝置真的有等核可的刪除，才去讀 Paul 的決定（平常不多打任何請求） */
-  function boot() { if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
+  function replay(sig) { var r = REQ[sig]; if (!r || r.replayed) return; r.replayed = Date.now(); saveReq();
+    var init = { method: r.method || 'POST', redirect: 'follow' }; if (r.body != null && init.method !== 'GET') { init.body = r.body; init.headers = { 'Content-Type': r.ct || 'text/plain;charset=utf-8' }; }
+    realFetch(r.url, init).then(function () { delete REQ[sig]; saveReq(); banner(); }).catch(function () { if (REQ[sig]) { REQ[sig].replayed = 0; saveReq(); } }); }
+  /* 舊的待核可：重複的直接刪；Paul 本人裝置上「不是重複」的申請＝誤抓，拿掉申請、資料保留；同一筆重複申請只留一個 */
+  function sweep() {
+    var own = isOwner(), seenKey = {}, done = 0;
+    Object.keys(REQ).sort(function (a, b) { return (REQ[b].at || 0) - (REQ[a].at || 0); }).forEach(function (sig) {
+      var r = REQ[sig]; if (!r || r.replayed) return; var d = OK.map[sig]; if (d && d.st === 'ok') return;
+      var k = (r.plat || '') + '|' + r.action + '|' + (r.tool || '') + '|' + (r.ids || []).slice().sort().join(',');
+      if ((r.ids || []).length && seenKey[k]) { delete REQ[sig]; done++; return; } seenKey[k] = 1;
+      if ((r.plat || PLAT) !== PLAT) { if (own && !(r.ids || []).length) { delete REQ[sig]; done++; } return; }   /* 別的平台的申請，到那個平台再判斷 */
+      var st = 'unknown'; try { st = dupState(r.ids || []); } catch (_) {}
+      if (st === 'dup') { logAuto('重複自動刪（舊申請）', r, r.items); replay(sig); done++; }
+      else if (own) { logAuto(st === 'keep' ? '不是重複→保留（舊申請拿掉）' : '判斷不了是否重複→保留資料（舊申請拿掉）', r, r.items); delete REQ[sig]; done++; }
+      else if (d && d.st === 'no') { delete REQ[sig]; done++; }
+    });
+    if (done) { saveReq(); banner(); }
+    return done;
+  }
+  function boot() { setTimeout(sweep, 12000); setTimeout(sweep, 45000); if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
   if (doc && doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
-  g.DelGuard = { classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.1 };
+  g.DelGuard = { sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.2 };
 })(window);
 /* DEL-GUARD END */
 /* ═══════════════════════════════════════════════════════════════
