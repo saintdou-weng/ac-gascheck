@@ -6,10 +6,13 @@
  *  2) 私訊 Paul 一則：哪個平台哪一頁、誰按的、要刪哪幾筆（姓名／工號／房號／日期），附核可連結（按鈕＋文字連結）。
  *  3) Paul 在 VRT HR 核可頁按 ✅ → 這台裝置自動把那次刪除重送出去；按 ❌ → 雲端保留。
  *  4) 等核可期間，那幾筆的「刪除記號」不會被同步上雲（雲端保留原資料）。
+ * v2.1（2026-12-01 Paul：PSJHR 一直顯示 80 多個刪除等核可，不知道是什麼）：
+ *  · 只有按到「刪除」字樣的按鈕／圖示（刪、Delete、Remove、🗑、✕）或按了確認視窗，才算人按刪除；按其他按鈕後 8 秒內系統自己同步刪除，不再被當成人按的。
+ *  · 點下方提示會打開清單：每一筆是哪個平台、誰按的、什麼時候、要刪哪些，可以直接按「打開核可」，或「放棄這個申請」（資料保留不刪）。
  */
 (function (g) {
   'use strict';
-  if (g.__delGuard) return; g.__delGuard = 2;
+  if (g.__delGuard) return; g.__delGuard = 2.1;
   var doc = g.document;
   var PSJHR_GAS = 'https://script.google.com/macros/s/AKfycbx9Pdt5vu_AcTHCrlLH4lcVONXS_VoE47SEjDUn7Iv27C2CRgoADRLpalVIJQHWBcqK/exec';
   var PSJHR_KEY = '12345';
@@ -26,7 +29,10 @@
   /* ---------- 人是不是剛按了東西（按鍵、確認視窗）---------- */
   var lastUser = 0;
   function markUser() { lastUser = Date.now(); }
-  if (doc) { doc.addEventListener('click', markUser, true); doc.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') markUser(); }, true); doc.addEventListener('touchend', markUser, true); }
+  var DELWORD = /刪|删|delete|remove|🗑|✕|✖|×|លុប/i;
+  function looksDelete(el) { for (var i = 0; el && i < 4; i++, el = el.parentElement) { var t = ((el.getAttribute && (el.getAttribute('title') || el.getAttribute('aria-label') || el.getAttribute('onclick') || el.getAttribute('data-act') || el.getAttribute('data-action'))) || '') + ' ' + (el.tagName === 'BUTTON' || el.tagName === 'A' || (el.getAttribute && el.getAttribute('role') === 'button') ? (el.textContent || '').slice(0, 40) : ''); if (DELWORD.test(t)) return true; } return false; }
+  function onTap(e) { if (looksDelete(e.target)) markUser(); }
+  if (doc) { doc.addEventListener('click', onTap, true); doc.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && looksDelete(e.target)) markUser(); }, true); doc.addEventListener('touchend', onTap, true); }
   if (typeof g.confirm === 'function') { var rc = g.confirm.bind(g); g.confirm = function (m) { var r = rc(m); if (r) markUser(); return r; }; }
   function byUser() { return Date.now() - lastUser < 8000; }
 
@@ -147,11 +153,11 @@
     else if (body != null && typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) { sb = body.toString(); ct = 'application/x-www-form-urlencoded'; }
     else if (body != null && typeof FormData !== 'undefined' && body instanceof FormData) { var u = new URLSearchParams(); body.forEach(function (v, k) { if (typeof v === 'string') u.append(k, v); }); sb = u.toString(); ct = 'application/x-www-form-urlencoded'; }
     else if (body != null) sb = JSON.stringify(c.p);
-    REQ[c.sig] = { at: Date.now(), ids: c.ids, tool: c.tool, action: c.action, url: url, method: method, body: sb, ct: ct, who: by, items: items };
-    saveReq();
     var w = by + ' 要刪 ' + items.length + ' 筆：' + items.slice(0, 4).join('；') + (items.length > 4 ? '…' : '');
     var info = { sig: c.sig, p: PLAT, pg: PAGE, a: c.action, t: c.tool, w: w.slice(0, 200), at: at };
     var link = APPROVE_PAGE + b64(JSON.stringify(info));
+    REQ[c.sig] = { at: Date.now(), ids: c.ids, tool: c.tool, action: c.action, url: url, method: method, body: sb, ct: ct, who: by, items: items, plat: PLAT, page: PAGE, link: link };
+    saveReq();
     var text = '🗑 刪除申請（要你核可）\n' +
       '平台：' + PLAT + '（' + PAGE + '）\n' +
       '誰按的：' + by + '\n' +
@@ -191,7 +197,27 @@
     if (!pend.length) { if (el) el.remove(); return; }
     if (!el) { el = doc.createElement('div'); el.id = 'dg-banner'; el.style.cssText = 'position:fixed;left:8px;bottom:62px;z-index:2147482999;max-width:min(520px,calc(100vw - 16px));background:#fff7ed;color:#7c2d12;border:1px solid #fdba74;border-radius:12px;padding:8px 10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.15)'; doc.body.appendChild(el); el.onclick = function () { el.style.display = 'none'; setTimeout(function () { el.style.display = ''; }, 600000); }; }
     var no = pend.filter(function (k) { return OK.map[k] && OK.map[k].st === 'no'; }).length;
-    el.textContent = '🗑 ' + (pend.length - no) + ' 個刪除等 Paul 核可（核可前雲端保留）' + (no ? '；' + no + ' 個 Paul 不核可' : '') + '（點一下收起）';
+    el.textContent = '🗑 ' + (pend.length - no) + ' 個刪除等 Paul 核可（核可前雲端保留）' + (no ? '；' + no + ' 個 Paul 不核可' : '') + '（點一下看是哪些）';
+    el.onclick = function (ev) { ev.stopPropagation(); listPanel(); };
+  }
+
+  /* ---------- 清單：這台裝置等核可的刪除 ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function listPanel() {
+    var old = doc.getElementById('dg-list'); if (old) { old.remove(); return; }
+    var keys = Object.keys(REQ).sort(function (a, b) { return (REQ[b].at || 0) - (REQ[a].at || 0); });
+    var box = doc.createElement('div'); box.id = 'dg-list';
+    box.style.cssText = 'position:fixed;inset:8% 8px auto 8px;max-height:80vh;overflow:auto;z-index:2147483000;background:#fff;color:#1f2937;border:1px solid #fdba74;border-radius:14px;padding:10px 12px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25)';
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🗑 這台裝置等 Paul 核可的刪除（' + keys.length + '）</b><button data-x style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button></div>' +
+      '<div style="color:#64748b;font-size:12px;margin-bottom:8px">核可前雲端資料都還在。「放棄」＝不刪了，只是把這個申請從這台裝置拿掉。</div>';
+    keys.forEach(function (k) { var r = REQ[k], d = OK.map[k]; var st = d && d.st === 'ok' ? '✅ 已核可' : d && d.st === 'no' ? '❌ 不核可' : '⏳ 等核可';
+      var dt = new Date(r.at || 0); var when = dt.getFullYear() ? (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0') : '';
+      var link = r.link || (APPROVE_PAGE + b64(JSON.stringify({ sig: k, p: r.plat || PLAT, pg: r.page || '', a: r.action, t: r.tool, w: ((r.who || '') + ' 要刪 ' + (r.items || []).length + ' 筆：' + (r.items || []).slice(0, 4).join('；')).slice(0, 200), at: when })));
+      h += '<div style="border-top:1px solid #f1f5f9;padding:6px 0"><div><b>' + esc(r.plat || PLAT) + '</b> · ' + esc(r.page || r.tool || '') + ' · ' + esc(when) + ' · ' + esc(r.who || '') + ' · ' + st + '</div>' +
+        '<div style="color:#475569">' + esc(r.action) + '：' + esc((r.items || []).slice(0, 5).join('；') || (r.ids || []).slice(0, 5).join('、')) + ((r.items || r.ids || []).length > 5 ? '…共 ' + (r.items || r.ids).length + ' 筆' : '') + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:4px"><a href="' + esc(link) + '" target="_blank" rel="noopener" style="background:#0f766e;color:#fff;border-radius:8px;padding:3px 10px;text-decoration:none">✅／❌ 打開核可</a><button data-drop="' + esc(k) + '" style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:3px 10px">放棄這個申請（資料保留）</button></div></div>'; });
+    box.innerHTML = h; doc.body.appendChild(box);
+    box.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) { box.remove(); return; } var b = e.target.closest('[data-drop]'); if (b) { delete REQ[b.getAttribute('data-drop')]; saveReq(); banner(); box.remove(); listPanel(); } });
   }
 
   /* ---------- 攔截 fetch ---------- */
@@ -222,7 +248,7 @@
   /* 只有這台裝置真的有等核可的刪除，才去讀 Paul 的決定（平常不多打任何請求） */
   function boot() { if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
   if (doc && doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
-  g.DelGuard = { classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, platform: PLAT, version: 2 };
+  g.DelGuard = { classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.1 };
 })(window);
 /* DEL-GUARD END */
 /* ═══════════════════════════════════════════════════════════════
