@@ -12,7 +12,7 @@
  */
 (function (g) {
   'use strict';
-  if (g.__delGuard) return; g.__delGuard = 2.4;
+  if (g.__delGuard) return; g.__delGuard = 2.5;
   var doc = g.document;
   var PSJHR_GAS = 'https://script.google.com/macros/s/AKfycbx9Pdt5vu_AcTHCrlLH4lcVONXS_VoE47SEjDUn7Iv27C2CRgoADRLpalVIJQHWBcqK/exec';
   var PSJHR_KEY = '12345';
@@ -168,8 +168,26 @@
     }).catch(function () { return OK.map; }).then(function (m) { refreshing = null; settle(); return m; });
     return refreshing;
   }
-  var REQ = LS.get('dg_req_v2', {});   // sig → {at, ids, tool, action, url, method, body, who, items}
-  function saveReq() { var cut = Date.now() - 30 * 864e5; Object.keys(REQ).forEach(function (k) { if ((REQ[k].at || 0) < cut) delete REQ[k]; }); LS.set('dg_req_v2', REQ); }
+  /* v2.5 2026-12-01 Paul：「83 個刪除到哪個平台都會出現，按了幾次還在」→ 原因：申請存在同一個網域的本機（所有平台共用），
+     別的分頁（舊版、還開著）在記憶體裡還留著舊清單，一存檔又把它寫回來。
+     修法：拿掉的申請記在「已處理清單」dg_req_drop_v1，任何分頁存檔、讀檔都會先扣掉；其他分頁改了會即時同步；
+     2026-12-02 以前留下的舊申請一律拿掉（資料保留），因為 Paul 已經按過放棄。 */
+  var DROP = LS.get('dg_req_drop_v1', {});
+  var PURGE_BEFORE = 1796144400000; /* 2026-12-02 00:00 柬埔寨時間 */
+  function dropSig(k) { DROP[k] = Date.now(); }
+  function cleanDrop() { var cut = Date.now() - 45 * 864e5; Object.keys(DROP).forEach(function (k) { if (DROP[k] < cut) delete DROP[k]; }); }
+  function readReq() { var r = LS.get('dg_req_v2', {}) || {}, d = LS.get('dg_req_drop_v1', {}) || {}; Object.keys(d).forEach(function (k) { DROP[k] = Math.max(DROP[k] || 0, d[k]); });
+    Object.keys(r).forEach(function (k) { if (DROP[k] || !r[k] || (r[k].at || 0) < PURGE_BEFORE) { if (r[k] && !DROP[k]) DROP[k] = Date.now(); delete r[k]; } }); return r; }
+  var REQ = readReq();   // sig → {at, ids, tool, action, url, method, body, who, items}
+  function saveReq() { var cut = Date.now() - 30 * 864e5, cur = LS.get('dg_req_v2', {}) || {};
+    /* 本頁拿掉的 → 記進已處理；別的分頁新加的 → 合併進來 */
+    Object.keys(LAST).forEach(function (k) { if (!REQ[k]) dropSig(k); });
+    Object.keys(cur).forEach(function (k) { if (!REQ[k] && !LAST[k] && !DROP[k] && cur[k]) REQ[k] = cur[k]; });
+    Object.keys(REQ).forEach(function (k) { if ((REQ[k].at || 0) < cut || (REQ[k].at || 0) < PURGE_BEFORE || DROP[k]) delete REQ[k]; });
+    cleanDrop(); LS.set('dg_req_drop_v1', DROP); LS.set('dg_req_v2', REQ); snap(); }
+  var LAST = {}; function snap() { LAST = {}; Object.keys(REQ).forEach(function (k) { LAST[k] = 1; }); } snap();
+  if (Object.keys(LS.get('dg_req_v2', {}) || {}).length !== Object.keys(REQ).length) { LS.set('dg_req_drop_v1', DROP); LS.set('dg_req_v2', REQ); }
+  try { g.addEventListener('storage', function (e) { if (e.key === 'dg_req_v2' || e.key === 'dg_req_drop_v1') { REQ = readReq(); snap(); try { banner(); } catch (_) {} } }); } catch (_) {}
   function pendingIds() { var s = {}; Object.keys(REQ).forEach(function (k) { var d = OK.map[k]; if (d && d.st === 'ok') return; (REQ[k].ids || []).forEach(function (id) { s[id] = 1; }); }); return s; }
 
   /* 核可了 → 把當時那次刪除重送；不核可 → 留著（刪除記號一直不上雲） */
@@ -246,7 +264,7 @@
     var keys = Object.keys(REQ).sort(function (a, b) { return (REQ[b].at || 0) - (REQ[a].at || 0); });
     var box = doc.createElement('div'); box.id = 'dg-list';
     box.style.cssText = 'position:fixed;inset:8% 8px auto 8px;max-height:80vh;overflow:auto;z-index:2147483000;background:#fff;color:#1f2937;border:1px solid #fdba74;border-radius:14px;padding:10px 12px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25)';
-    var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🗑 這台裝置等 Paul 核可的刪除（' + keys.length + '）<small style="font-weight:400;color:#94a3b8"> v2.4</small></b><button data-x style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button></div>' +
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🗑 這台裝置等 Paul 核可的刪除（' + keys.length + '）<small style="font-weight:400;color:#94a3b8"> v2.5</small></b><button data-x style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button></div>' +
       '<div style="color:#64748b;font-size:12px;margin-bottom:8px">重複的資料會自動刪；不是重複的才等 Paul 核可，核可前雲端資料都還在。「放棄」＝不刪了，只是把這個申請從這台裝置拿掉。</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button data-sweep style="border:0;background:#0f766e;color:#fff;border-radius:8px;padding:4px 10px">🧹 重複的刪、其餘保留</button><button data-dropall style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:4px 10px">全部放棄（資料保留）</button></div>';
     keys.forEach(function (k) { var r = REQ[k], d = OK.map[k]; var st = d && d.st === 'ok' ? '✅ 已核可' : d && d.st === 'no' ? '❌ 不核可' : '⏳ 等核可';
@@ -325,7 +343,7 @@
   function autoClean() { var ks = Object.keys(REQ); if (!ks.length) return; ks.forEach(function (sig) { var r = REQ[sig]; if (!r || !(r.ids || []).length) return; dupStateAsync(r.ids).then(function (st) { if (!REQ[sig]) return; if (st === 'dup') { logAuto('重複自動刪', r, r.items); replayBg(r); delete REQ[sig]; } else if (st === 'gone' || isOwner()) { delete REQ[sig]; } else return; saveReq(); banner(); }); }); }
   function boot() { setTimeout(sweep, 12000); setTimeout(autoClean, 15000); setTimeout(sweep, 45000); if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
   if (doc && doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
-  g.DelGuard = { cleanAll: cleanAll, dupStateAsync: dupStateAsync, sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.4 };
+  g.DelGuard = { cleanAll: cleanAll, dupStateAsync: dupStateAsync, sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.5 };
 })(window);
 /* DEL-GUARD END */
 /* ═══════════════════════════════════════════════════════════════
