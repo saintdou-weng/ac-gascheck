@@ -2715,15 +2715,26 @@ function validateCleaningTelegramSelection(ctx){
   var RX={kitchen_equipment:/廚房|kitchen|stove|爐|鍋|wok|rice cooker|電鍋/i,canteen_furniture:/食堂桌|食堂椅|canteen (table|chair|furniture)/i,canteen_equipment:/食堂|canteen/i,cleaning_supply:/清潔耗材|洗潔|漂白|垃圾袋|cleaning supply|detergent|bleach|tissue/i,cleaning_tool:/清潔工具|拖把|掃把|刷|cleaning tool|mop|broom/i};
   function catOf(a){var c=String(a.category||'').trim();if(RX[c])return c;var lc=c.toLowerCase().replace(/\s+/g,'_');if(RX[lc])return lc;
     if(RX.canteen_furniture.test(c))return 'canteen_furniture';for(var k in RX){if(k!=='canteen_furniture'&&RX[k].test(c))return k}return c}
+  /* 2026-12-01 Paul：清潔用品在 Asset 跟採購／收發要互通 → 用名稱配對採購中心的品項：
+     沒有資產照片就用採購的標準照；卡片上顯示採購收發（本月收、本月領、最近收貨日）。資料讀這台裝置上採購中心的快取，不另外打雲端。 */
+  var PROC={log:[],photos:{},ok:false};
+  function nn(x){return String(x==null?'':x).toLowerCase().replace(/[\s\-_.,:;'"()（）\[\]【】\/\\|+&]+/g,'')}
+  function nameKeys(v){var out=[];String(v||'').split(/\s*[\/｜|]\s*|\s*[(（]\s*|\s*[)）]\s*/).concat([v]).forEach(function(p){var k=nn(p);if(k&&k.length>=2&&out.indexOf(k)<0)out.push(k)});return out}
+  function procLoad(){return new Promise(function(res){try{var q=indexedDB.open('ga_proc_local');q.onerror=function(){res()};q.onsuccess=function(){var db=q.result;if(!db.objectStoreNames.contains('kv'))return res();var t=db.transaction('kv').objectStore('kv').getAll();t.onsuccess=function(){var best=null;(t.result||[]).forEach(function(v){if(v&&v.data&&(!best||String(v.at||'')>String(best.at||'')))best=v});if(best){PROC.log=best.data.recvLog||[];PROC.ok=true}res()};t.onerror=function(){res()}}}catch(e){res()}}).then(function(){try{var P=JSON.parse(localStorage.getItem('ga_profiles_v1')||'{}')||{};Object.keys(P).forEach(function(k){var ph=P[k]&&P[k].photo;if(ph&&(ph.previewUrl||ph.url))PROC.photos[k.replace(/^item:/,'')]=ph.previewUrl||ph.url})}catch(e){}})}
+  function procMatch(a){var ks=nameKeys(a.name);var hit=PROC.log.filter(function(r){var k=nn(r.itemName);return ks.some(function(x){return x===k||(x.length>=4&&k.length>=4&&(x.indexOf(k)>=0||k.indexOf(x)>=0))})});
+    var ph='';ks.some(function(k){if(PROC.photos[k]){ph=PROC.photos[k];return true}});if(!hit.length&&!ph)return null;
+    var ym=new Date().toISOString().slice(0,7),rc=0,is=0,last='';hit.forEach(function(r){if(String(r.date).slice(0,7)===ym){if(r.type==='receive')rc+=+r.qty||0;else is+=+r.qty||0}if(r.type==='receive'&&String(r.date)>last)last=String(r.date)});
+    return {n:hit.length,rc:rc,is:is,last:last,ph:ph,name:hit[0]&&hit[0].itemName}}
   function read(){
     var list=[],ph={};
     try{list=JSON.parse(localStorage.getItem('vrt_a7')||'[]')||[]}catch(e){}
     try{ph=JSON.parse(localStorage.getItem('vrt_photos')||'{}')||{}}catch(e){}
-    return list.filter(function(a){return a&&!a._deleted}).map(function(a){var v=ph[a.code]||a.photos;if(Array.isArray(v))v=v[0];return Object.assign({},a,{_ph:typeof v==='string'?v:'',_cat:catOf(a)})});
+    return list.filter(function(a){return a&&!a._deleted}).map(function(a){var v=ph[a.code]||a.photos;if(Array.isArray(v))v=v[0];var o=Object.assign({},a,{_ph:typeof v==='string'?v:'',_cat:catOf(a)});if(/^cleaning_/.test(o._cat)||o._cat==='kitchen_equipment'||/canteen/.test(o._cat)){var m=PROC.ok||Object.keys(PROC.photos).length?procMatch(o):null;o._proc=m;if(!o._ph&&m&&m.ph)o._ph=m.ph}return o});
   }
   function thumb(u){if(!u)return '';try{return window.vrtDriveThumb?vrtDriveThumb(u,400):u}catch(e){return u}}
   function ZN(z){z=String(z||'');return /b/i.test(z)?T('B 廠','Factory B','រោងចក្រ B'):/a/i.test(z)?T('A 廠','Factory A','រោងចក្រ A'):z}
   function bad(st){return /壞|broken|damag|repair|維修|scrap|報廢/i.test(String(st||''))}
+  function procTag(a){var m=a._proc;if(!m||!m.n)return '';return '<div style="margin-top:4px;font-size:10.5px;color:#0f766e">🛒 '+T('採購收發','Procurement','')+'：'+T('本月收','in','')+' '+m.rc+' · '+T('領','out','')+' '+m.is+(m.last?' · '+T('最近收','last in','')+' '+esc(m.last.slice(5)):'')+'</div>'}
   window.clnInvCounts=function(){var all=read();document.querySelectorAll('.cinv-chip').forEach(function(b){var n=all.filter(function(a){return a._cat===b.dataset.cinv}).length;var s=b.querySelector('.cinv-n');if(s)s.textContent=n?'('+n+')':''})};
   function render(){
     var box=document.getElementById('cinv-panel');if(!box)return;
@@ -2740,10 +2751,10 @@ function validateCleaningTelegramSelection(ctx){
     else if(!items.length) h+='<p style="font-size:12px;color:var(--t2,#64748b)">'+T('這一類還沒有登記。','Nothing registered in this category yet.','')+'</p>';
     else if(VIEW==='list'){
       h+='<table class="cinv-list"><thead><tr><th></th><th>'+T('名稱','Name','ឈ្មោះ')+'</th><th>'+T('數量','Qty','ចំនួន')+'</th><th>'+T('位置','Location','ទីតាំង')+'</th><th>'+T('狀態','Status','ស្ថានភាព')+'</th></tr></thead><tbody>'+
-        items.map(function(a){return '<tr><td>'+(a._ph?'<img loading="lazy" src="'+esc(thumb(a._ph))+'" onerror="this.style.visibility=\'hidden\'">':'')+'</td><td><b>'+esc(a.name)+'</b><div style="font-size:10.5px;color:#64748b">'+esc(a.code)+(a.size?' · '+esc(a.size):'')+'</div></td><td>'+(+a.qty||1)+' '+esc(a.unit||'')+'</td><td>'+esc([ZN(a.zone),a.location].filter(Boolean).join(' · '))+'</td><td><span class="cinv-st'+(bad(a.status)?' bad':'')+'">'+esc(a.status||'—')+'</span></td></tr>'}).join('')+'</tbody></table>';
+        items.map(function(a){return '<tr><td>'+(a._ph?'<img loading="lazy" src="'+esc(thumb(a._ph))+'" onerror="this.style.visibility=\'hidden\'">':'')+'</td><td><b>'+esc(a.name)+'</b><div style="font-size:10.5px;color:#64748b">'+esc(a.code)+(a.size?' · '+esc(a.size):'')+'</div></td><td>'+(+a.qty||1)+' '+esc(a.unit||'')+procTag(a)+'</td><td>'+esc([ZN(a.zone),a.location].filter(Boolean).join(' · '))+'</td><td><span class="cinv-st'+(bad(a.status)?' bad':'')+'">'+esc(a.status||'—')+'</span></td></tr>'}).join('')+'</tbody></table>';
     }else{
       h+='<div class="cinv-grid">'+items.map(function(a,i){return '<div class="cinv-card" style="animation-delay:'+Math.min(i,12)*30+'ms">'+(a._ph?'<img loading="lazy" src="'+esc(thumb(a._ph))+'" onerror="this.outerHTML=\'<div class=noph>🧹</div>\'">':'<div class="noph">🧹</div>')+
-        '<div class="b"><b>'+esc(a.name)+'</b>'+esc(a.code)+'<div class="cinv-tags"><span>×'+(+a.qty||1)+' '+esc(a.unit||'')+'</span>'+(a.zone||a.location?'<span>📍'+esc([ZN(a.zone),a.location].filter(Boolean).join(' '))+'</span>':'')+(a.status?'<span class="cinv-st'+(bad(a.status)?' bad':'')+'">'+esc(a.status)+'</span>':'')+'</div></div></div>'}).join('')+'</div>';
+        '<div class="b"><b>'+esc(a.name)+'</b>'+esc(a.code)+'<div class="cinv-tags"><span>×'+(+a.qty||1)+' '+esc(a.unit||'')+'</span>'+(a.zone||a.location?'<span>📍'+esc([ZN(a.zone),a.location].filter(Boolean).join(' '))+'</span>':'')+(a.status?'<span class="cinv-st'+(bad(a.status)?' bad':'')+'">'+esc(a.status)+'</span>':'')+'</div>'+procTag(a)+'</div></div>'}).join('')+'</div>';
     }
     box.innerHTML=h;box.classList.add('open');
   }
@@ -2756,6 +2767,7 @@ function validateCleaningTelegramSelection(ctx){
   window.clnInvView=function(v){VIEW=v;try{localStorage.setItem('cinv_view',v)}catch(e){}render()};
   var _t;window.clnInvSearch=function(v){Q=v;clearTimeout(_t);_t=setTimeout(function(){var el=document.activeElement,pos=el&&el.selectionStart;render();var inp=document.querySelector('#cinv-panel input');if(inp){inp.focus();try{inp.setSelectionRange(pos,pos)}catch(e){}}},200)};
   function later(){try{clnInvCounts();if(CUR)render()}catch(e){}}
+  procLoad().then(later);
   if(window.GC&&GC.storage&&GC.storage.ready)GC.storage.ready.then(later);
   window.addEventListener('storage',later);
 })();
