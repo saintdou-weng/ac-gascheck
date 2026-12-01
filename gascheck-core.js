@@ -12,7 +12,7 @@
  */
 (function (g) {
   'use strict';
-  if (g.__delGuard) return; g.__delGuard = 2.2;
+  if (g.__delGuard) return; g.__delGuard = 2.3;
   var doc = g.document;
   var PSJHR_GAS = 'https://script.google.com/macros/s/AKfycbx9Pdt5vu_AcTHCrlLH4lcVONXS_VoE47SEjDUn7Iv27C2CRgoADRLpalVIJQHWBcqK/exec';
   var PSJHR_KEY = '12345';
@@ -113,6 +113,20 @@
     return false; }
   /* 'dup'＝全部都是重複；'keep'＝至少一筆不是重複；'unknown'＝頁面上找不到那幾筆 */
   function dupState(ids) { if (!ids || !ids.length) return 'unknown'; var f = findRecs(ids), seen = 0; for (var i = 0; i < ids.length; i++) { var x = f[ids[i]]; if (!x) continue; seen++; if (!isDupOf(x.rec, x.arr)) return 'keep'; } return seen === ids.length ? 'dup' : 'unknown'; }
+  /* v2.3 2026-12-01：申請是在別的平台按的（例如 GASCheck EHS），這一頁找不到那幾筆 → 到同網域各平台存在這台裝置的資料庫裡找，再判斷是不是重複 */
+  var XDB = ['ac_gascheck_data_v1', 'ac_sec_data_v1', 'ga_proc_local'];
+  var XCACHE = null;
+  function idbAll(name) { return new Promise(function (res) { try { var q = indexedDB.open(name); q.onerror = function () { res([]); }; q.onupgradeneeded = function () { try { q.transaction.abort(); } catch (_) {} res([]); };
+    q.onsuccess = function () { var db = q.result, out = []; try { var names = [].slice.call(db.objectStoreNames); if (!names.length) return res([]); var left = names.length; names.forEach(function (st) { var t = db.transaction(st).objectStore(st).getAll(); t.onsuccess = function () { out = out.concat(t.result || []); if (!--left) res(out); }; t.onerror = function () { if (!--left) res(out); }; }); } catch (_) { res(out); } }; } catch (_) { res([]); } }); }
+  function arraysIn(v, out, depth) { if (depth > 4 || v == null) return; if (typeof v === 'string') { var t = v.trim(); if (t[0] === '[' || t[0] === '{') { try { arraysIn(JSON.parse(t), out, depth + 1); } catch (_) {} } return; }
+    if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object') out.push(v); v.slice(0, 50).forEach(function (x) { if (x && typeof x === 'object' && !Array.isArray(x)) Object.keys(x).forEach(function (k) { if (Array.isArray(x[k]) || typeof x[k] === 'string' && x[k].length > 20) arraysIn(x[k], out, depth + 1); }); }); return; }
+    if (typeof v === 'object') Object.keys(v).forEach(function (k) { arraysIn(v[k], out, depth + 1); }); }
+  function xArrays() { if (XCACHE) return XCACHE; XCACHE = Promise.all(XDB.map(idbAll)).then(function (all) { var out = []; all.forEach(function (rows) { rows.forEach(function (r) { arraysIn(r, out, 0); }); }); return out; }); setTimeout(function () { XCACHE = null; }, 60000); return XCACHE; }
+  function dupStateAsync(ids) { var st = dupState(ids); if (st !== 'unknown' || !ids || !ids.length) return Promise.resolve(st);
+    return xArrays().then(function (arrs) { var want = {}; ids.forEach(function (x) { want[x] = 1; }); var found = {};
+      arrs.forEach(function (arr) { for (var i = 0; i < arr.length; i++) { var r = arr[i]; if (!r || typeof r !== 'object') continue; var rid = String(r.id || r._id || r.key || r._k || r.sk || ''); if (rid && want[rid] && !found[rid]) found[rid] = { rec: r, arr: arr }; } });
+      var seen = 0; for (var j = 0; j < ids.length; j++) { var x = found[ids[j]]; if (!x) continue; seen++; if (x.rec._deleted === true || x.rec._deleted === 'true') continue; if (!isDupOf(x.rec, x.arr)) return 'keep'; }
+      return seen === ids.length ? 'dup' : (seen ? 'keep' : 'gone'); }); }
   function isOwner() { if (LS.get('dg_owner', 0) === 1) return true; var w = String(LS.get('dg_who', '') || ''); return /^(paul\b|paul weng|翁聖儒|聖儒|翁)/i.test(w.trim()); }
   var AUTO = LS.get('dg_auto_v1', []);
   function logAuto(kind, c, items) { AUTO.unshift({ at: nowTxt(), kind: kind, plat: PLAT, page: PAGE, a: c.action, n: (c.ids || []).length, w: (items || []).slice(0, 3).join('；').slice(0, 160) }); AUTO = AUTO.slice(0, 200); LS.set('dg_auto_v1', AUTO); }
@@ -242,7 +256,7 @@
         '<div style="color:#475569">' + esc(r.action) + '：' + esc((r.items || []).slice(0, 5).join('；') || (r.ids || []).slice(0, 5).join('、')) + ((r.items || r.ids || []).length > 5 ? '…共 ' + (r.items || r.ids).length + ' 筆' : '') + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:4px"><a href="' + esc(link) + '" target="_blank" rel="noopener" style="background:#0f766e;color:#fff;border-radius:8px;padding:3px 10px;text-decoration:none">✅／❌ 打開核可</a><button data-drop="' + esc(k) + '" style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:3px 10px">放棄這個申請（資料保留）</button></div></div>'; });
     box.innerHTML = h; doc.body.appendChild(box);
-    box.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) { box.remove(); return; } if (e.target.closest('[data-sweep]')) { if (isOwner()) { Object.keys(REQ).forEach(function (k) { var r = REQ[k]; if (r && (r.plat || PLAT) === PLAT && dupState(r.ids || []) !== 'dup') { delete REQ[k]; } }); } sweep(); saveReq(); banner(); box.remove(); listPanel(); return; }
+    box.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) { box.remove(); return; } if (e.target.closest('[data-sweep]')) { var bt = e.target.closest('[data-sweep]'); bt.disabled = true; bt.textContent = '⏳ 判斷中…'; cleanAll().then(function (n) { box.remove(); banner(); try { (g.toast || g.showToast || function (m) { alert(m); })('🧹 已處理：重複刪除 ' + n.dup + ' 筆、不是重複（資料保留）' + n.keep + ' 筆'); } catch (_) {} }); return; }
       if (e.target.closest('[data-dropall]')) { Object.keys(REQ).forEach(function (k) { delete REQ[k]; }); saveReq(); banner(); box.remove(); return; }
       var b = e.target.closest('[data-drop]'); if (b) { delete REQ[b.getAttribute('data-drop')]; saveReq(); banner(); box.remove(); listPanel(); } });
   }
@@ -288,8 +302,8 @@
       var r = REQ[sig]; if (!r || r.replayed) return; var d = OK.map[sig]; if (d && d.st === 'ok') return;
       var k = (r.plat || '') + '|' + r.action + '|' + (r.tool || '') + '|' + (r.ids || []).slice().sort().join(',');
       if ((r.ids || []).length && seenKey[k]) { delete REQ[sig]; done++; return; } seenKey[k] = 1;
-      if ((r.plat || PLAT) !== PLAT) { if (own && !(r.ids || []).length) { delete REQ[sig]; done++; } return; }   /* 別的平台的申請，到那個平台再判斷 */
       var st = 'unknown'; try { st = dupState(r.ids || []); } catch (_) {}
+      if (st === 'unknown' && (r.ids || []).length) { dupStateAsync(r.ids).then(function (s2) { if (!REQ[sig]) return; if (s2 === 'dup') { logAuto('重複自動刪（舊申請）', r, r.items); replay(sig); } else if (own || s2 === 'gone') { delete REQ[sig]; saveReq(); banner(); } }); return; }
       if (st === 'dup') { logAuto('重複自動刪（舊申請）', r, r.items); replay(sig); done++; }
       else if (own) { logAuto(st === 'keep' ? '不是重複→保留（舊申請拿掉）' : '判斷不了是否重複→保留資料（舊申請拿掉）', r, r.items); delete REQ[sig]; done++; }
       else if (d && d.st === 'no') { delete REQ[sig]; done++; }
@@ -297,9 +311,17 @@
     if (done) { saveReq(); banner(); }
     return done;
   }
+  /* 一次處理全部：重複→刪；不是重複、或資料已經不在→拿掉申請（資料保留）；同一筆的重複申請合併 */
+  function cleanAll() {
+    var keys = Object.keys(REQ), n = { dup: 0, keep: 0 }, seenKey = {};
+    return keys.reduce(function (p, sig) { return p.then(function () { var r = REQ[sig]; if (!r) return;
+      var k = (r.plat || '') + '|' + r.action + '|' + (r.tool || '') + '|' + (r.ids || []).slice().sort().join(',');
+      if ((r.ids || []).length && seenKey[k]) { delete REQ[sig]; return; } seenKey[k] = 1;
+      return dupStateAsync(r.ids || []).then(function (st) { if (st === 'dup') { logAuto('重複→刪', r, r.items); n.dup++; replay(sig); } else { logAuto(st === 'gone' ? '資料已不在→拿掉申請' : '不是重複→保留', r, r.items); n.keep++; delete REQ[sig]; } }); }); }, Promise.resolve()).then(function () { saveReq(); banner(); return n; });
+  }
   function boot() { setTimeout(sweep, 12000); setTimeout(sweep, 45000); if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
   if (doc && doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
-  g.DelGuard = { sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.2 };
+  g.DelGuard = { cleanAll: cleanAll, dupStateAsync: dupStateAsync, sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.3 };
 })(window);
 /* DEL-GUARD END */
 /* ═══════════════════════════════════════════════════════════════
