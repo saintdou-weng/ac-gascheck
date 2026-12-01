@@ -12,7 +12,7 @@
  */
 (function (g) {
   'use strict';
-  if (g.__delGuard) return; g.__delGuard = 2.3;
+  if (g.__delGuard) return; g.__delGuard = 2.4;
   var doc = g.document;
   var PSJHR_GAS = 'https://script.google.com/macros/s/AKfycbx9Pdt5vu_AcTHCrlLH4lcVONXS_VoE47SEjDUn7Iv27C2CRgoADRLpalVIJQHWBcqK/exec';
   var PSJHR_KEY = '12345';
@@ -114,7 +114,7 @@
   /* 'dup'＝全部都是重複；'keep'＝至少一筆不是重複；'unknown'＝頁面上找不到那幾筆 */
   function dupState(ids) { if (!ids || !ids.length) return 'unknown'; var f = findRecs(ids), seen = 0; for (var i = 0; i < ids.length; i++) { var x = f[ids[i]]; if (!x) continue; seen++; if (!isDupOf(x.rec, x.arr)) return 'keep'; } return seen === ids.length ? 'dup' : 'unknown'; }
   /* v2.3 2026-12-01：申請是在別的平台按的（例如 GASCheck EHS），這一頁找不到那幾筆 → 到同網域各平台存在這台裝置的資料庫裡找，再判斷是不是重複 */
-  var XDB = ['ac_gascheck_data_v1', 'ac_sec_data_v1', 'ga_proc_local'];
+  var XDB = ['ac_gascheck_data_v1', 'ac_sec_data_v1', 'ga_proc_local', 'psjhr'];
   var XCACHE = null;
   function idbAll(name) { return new Promise(function (res) { try { var q = indexedDB.open(name); q.onerror = function () { res([]); }; q.onupgradeneeded = function () { try { q.transaction.abort(); } catch (_) {} res([]); };
     q.onsuccess = function () { var db = q.result, out = []; try { var names = [].slice.call(db.objectStoreNames); if (!names.length) return res([]); var left = names.length; names.forEach(function (st) { var t = db.transaction(st).objectStore(st).getAll(); t.onsuccess = function () { out = out.concat(t.result || []); if (!--left) res(out); }; t.onerror = function () { if (!--left) res(out); }; }); } catch (_) { res(out); } }; } catch (_) { res([]); } }); }
@@ -246,7 +246,7 @@
     var keys = Object.keys(REQ).sort(function (a, b) { return (REQ[b].at || 0) - (REQ[a].at || 0); });
     var box = doc.createElement('div'); box.id = 'dg-list';
     box.style.cssText = 'position:fixed;inset:8% 8px auto 8px;max-height:80vh;overflow:auto;z-index:2147483000;background:#fff;color:#1f2937;border:1px solid #fdba74;border-radius:14px;padding:10px 12px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25)';
-    var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🗑 這台裝置等 Paul 核可的刪除（' + keys.length + '）</b><button data-x style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button></div>' +
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🗑 這台裝置等 Paul 核可的刪除（' + keys.length + '）<small style="font-weight:400;color:#94a3b8"> v2.4</small></b><button data-x style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button></div>' +
       '<div style="color:#64748b;font-size:12px;margin-bottom:8px">重複的資料會自動刪；不是重複的才等 Paul 核可，核可前雲端資料都還在。「放棄」＝不刪了，只是把這個申請從這台裝置拿掉。</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button data-sweep style="border:0;background:#0f766e;color:#fff;border-radius:8px;padding:4px 10px">🧹 重複的刪、其餘保留</button><button data-dropall style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:4px 10px">全部放棄（資料保留）</button></div>';
     keys.forEach(function (k) { var r = REQ[k], d = OK.map[k]; var st = d && d.st === 'ok' ? '✅ 已核可' : d && d.st === 'no' ? '❌ 不核可' : '⏳ 等核可';
@@ -312,16 +312,20 @@
     return done;
   }
   /* 一次處理全部：重複→刪；不是重複、或資料已經不在→拿掉申請（資料保留）；同一筆的重複申請合併 */
+  /* v2.4：重複的刪除在背景送出；申請先從清單拿掉，畫面上的訊息立刻消失（送不出去會記在 dg_auto_v1，不再擋畫面） */
+  function replayBg(r) { var init = { method: r.method || 'POST', redirect: 'follow' }; if (r.body != null && init.method !== 'GET') { init.body = r.body; init.headers = { 'Content-Type': r.ct || 'text/plain;charset=utf-8' }; }
+    try { realFetch(r.url, init).catch(function (e) { logAuto('重複刪除送出失敗', r, [String(e && e.message || e)]); }); } catch (e) { logAuto('重複刪除送出失敗', r, [String(e)]); } }
   function cleanAll() {
     var keys = Object.keys(REQ), n = { dup: 0, keep: 0 }, seenKey = {};
     return keys.reduce(function (p, sig) { return p.then(function () { var r = REQ[sig]; if (!r) return;
       var k = (r.plat || '') + '|' + r.action + '|' + (r.tool || '') + '|' + (r.ids || []).slice().sort().join(',');
       if ((r.ids || []).length && seenKey[k]) { delete REQ[sig]; return; } seenKey[k] = 1;
-      return dupStateAsync(r.ids || []).then(function (st) { if (st === 'dup') { logAuto('重複→刪', r, r.items); n.dup++; replay(sig); } else { logAuto(st === 'gone' ? '資料已不在→拿掉申請' : '不是重複→保留', r, r.items); n.keep++; delete REQ[sig]; } }); }); }, Promise.resolve()).then(function () { saveReq(); banner(); return n; });
+      return dupStateAsync(r.ids || []).then(function (st) { if (st === 'dup') { logAuto('重複→刪', r, r.items); n.dup++; replayBg(r); } else { logAuto(st === 'gone' ? '資料已不在→拿掉申請' : '不是重複→保留', r, r.items); n.keep++; } delete REQ[sig]; }, function () { delete REQ[sig]; n.keep++; }); }); }, Promise.resolve()).then(function () { saveReq(); banner(); return n; });
   }
-  function boot() { setTimeout(sweep, 12000); setTimeout(sweep, 45000); if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
+  function autoClean() { var ks = Object.keys(REQ); if (!ks.length) return; ks.forEach(function (sig) { var r = REQ[sig]; if (!r || !(r.ids || []).length) return; dupStateAsync(r.ids).then(function (st) { if (!REQ[sig]) return; if (st === 'dup') { logAuto('重複自動刪', r, r.items); replayBg(r); delete REQ[sig]; } else if (st === 'gone' || isOwner()) { delete REQ[sig]; } else return; saveReq(); banner(); }); }); }
+  function boot() { setTimeout(sweep, 12000); setTimeout(autoClean, 15000); setTimeout(sweep, 45000); if (Object.keys(REQ).length) refreshOK(true); else banner(); setInterval(function () { if (Object.keys(REQ).length) refreshOK(false); }, 120000); }
   if (doc && doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
-  g.DelGuard = { cleanAll: cleanAll, dupStateAsync: dupStateAsync, sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.3 };
+  g.DelGuard = { cleanAll: cleanAll, dupStateAsync: dupStateAsync, sweep: sweep, isOwner: isOwner, dupState: dupState, auto: function () { return AUTO; }, markOwner: function (on) { LS.set('dg_owner', on ? 1 : 0); }, classify: classify, refresh: function () { return refreshOK(true); }, pending: function () { return REQ; }, list: listPanel, platform: PLAT, version: 2.4 };
 })(window);
 /* DEL-GUARD END */
 /* ═══════════════════════════════════════════════════════════════
