@@ -974,7 +974,7 @@ function renderReport(){
   const curTotalKg=ehsRecycleTotal(curInt),prevTotalKg=ehsRecycleTotal(prevInt),curWasteKg=ehsSum(curGate,'weight_kg'),prevWasteKg=ehsSum(prevGate,'weight_kg');
   const curPhotos=curInt.concat(curGate).reduce(function(s,r){return s+photoArray(r.photos).length;},0),prevPhotos=prevInt.concat(prevGate).reduce(function(s,r){return s+photoArray(r.photos).length;},0);
   function change(cv,pv){if(!pv)return cv?'+'+Number(cv).toLocaleString():'—';const pct=(cv-pv)/pv*100;return (pct>=0?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%';}
-  function card(label,cv,pv,unit){const shown=unit==='kg'?kgDisplay(cv):Number(cv).toLocaleString();return '<div class="stat-card"><div class="stat-val">'+shown+'</div><div class="stat-lbl">'+label+'</div><div class="stat-prev">'+ehsText('上期','Previous','មុន')+': '+(unit==='kg'?kgDisplay(pv):Number(pv).toLocaleString())+' <span class="stat-change '+(cv>=pv?'up':'down')+'">'+change(cv,pv)+'</span></div></div>';}
+  function card(label,cv,pv,unit){const mx=Math.max(1,cv,pv),mini='<div class="v14-data-chart" style="margin:5px 0 0;padding:3px;border:0;background:none" aria-label="'+ehsEsc(ehsText('本期與上期','Current vs previous','បច្ចុប្បន្នធៀបនឹងមុន'))+'"><small>'+ehsText('本期','Current','បច្ចុប្បន្ន')+'</small><div class="v14-mini-track"><i style="width:'+Math.max(0,cv/mx*100)+'%"></i></div><small>'+ehsText('上期','Previous','មុន')+'</small><div class="v14-mini-track"><i style="width:'+Math.max(0,pv/mx*100)+'%;background:#7898b2"></i></div></div>';const shown=unit==='kg'?kgDisplay(cv):Number(cv).toLocaleString();return '<div class="stat-card"><div class="stat-val">'+shown+'</div><div class="stat-lbl">'+label+'</div><div class="stat-prev">'+ehsText('上期','Previous','មុន')+': '+(unit==='kg'?kgDisplay(pv):Number(pv).toLocaleString())+' <span class="stat-change '+(cv>=pv?'up':'down')+'">'+change(cv,pv)+'</span></div>'+mini+'</div>';}
   document.getElementById('r-period-label').textContent=ehsText('當期','Current','បច្ចុប្បន្ន')+': '+curBounds.label+' · '+ehsText('上期','Previous','មុន')+': '+prevBounds.label;
   document.getElementById('r-stats').innerHTML=[
     card(ehsText('Recycle 總重量','Recycle total weight','ទម្ងន់ Recycle សរុប'),curTotalKg,prevTotalKg,'kg'),
@@ -2040,7 +2040,7 @@ function ehsTgCfg(){return window.__ehsGcCfg||{read:ehsReadAll,dateField:'date',
     repairWasteDuplicates(false);
     buildYearSelect('a-p-year',renderAAnalysis); buildMonthSelect('a-p-month',renderAAnalysis);
     buildYearSelect('b-p-year',renderBAnalysis); buildMonthSelect('b-p-month',renderBAnalysis);
-    buildYearSelect('r-year',renderReport); buildMonthSelect('r-month',renderReport); buildYearSelect('h-year',queryHistory);
+    buildYearSelect('r-year',renderReport); buildMonthSelect('r-month',renderReport); const prevMonth=new Date(new Date().getFullYear(),new Date().getMonth()-1,1);document.getElementById('r-year').value=prevMonth.getFullYear();document.getElementById('r-month').value=prevMonth.getMonth()+1; buildYearSelect('h-year',queryHistory);
     const hm=document.getElementById('h-month');if(hm){hm.innerHTML='<option value=""></option>'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'"></option>').join('');hm.value='';}
     ['a-p-date','b-p-date','r-date'].forEach(function(id){const el=document.getElementById(id);if(el)el.value=_localYMD();});
     syncEhsPeriodControls('a');syncEhsPeriodControls('b');syncEhsPeriodControls('r');
