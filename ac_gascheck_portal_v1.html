@@ -142,21 +142,6 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.04;
   </div>
 </div>
 
-<!-- 智慧匯入（2026-10-22） -->
-<div class="sync-box hub-box" id="hubBox">
-  <div class="sync-h" style="color:#0F1E3D"><span id="hubTitle">⇧ 智慧匯入</span></div>
-  <div class="hub-sub" id="hubSub">msg／Excel／zip 丟同一個地方，自動分到各模組</div>
-  <div id="portalHub"></div>
-</div>
-
-<!-- Stats -->
-<div class="stats">
-  <div class="st"><div class="st-v">7</div><div class="st-l" id="sl-mods">模組</div></div>
-  <div class="st"><div class="st-v" id="s-recs" style="color:#93c5fd">—</div><div class="st-l" id="sl-recs">記錄</div></div>
-  <div class="st"><div class="st-v" id="s-sync" style="color:#4ade80">—</div><div class="st-l" id="sl-sync">同步</div></div>
-  <div class="st"><div class="st-v" id="s-last" style="font-size:10px;color:#fbbf24">—</div><div class="st-l" id="sl-last">上次</div></div>
-</div>
-
 <!-- Modules -->
 <div class="sec" id="sec-mods">管理模組</div>
 <div class="mod-grid">
@@ -188,6 +173,21 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.04;
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#4F6EF7;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🌡️</div><div><div class="mb-zh" id="n-temp">溫度記錄</div><div class="mb-en" id="s-temp">Temperature &amp; Humidity</div></div><div class="mb-arr">↗</div>
   </a>
+</div>
+
+<!-- 智慧匯入（2026-10-22） -->
+<div class="sync-box hub-box" id="hubBox">
+  <div class="sync-h" style="color:#0F1E3D"><span id="hubTitle">⇧ 智慧匯入</span></div>
+  <div class="hub-sub" id="hubSub">msg／Excel／zip 丟同一個地方，自動分到各模組</div>
+  <div id="portalHub"></div>
+</div>
+
+<!-- Stats -->
+<div class="stats">
+  <div class="st"><div class="st-v">7</div><div class="st-l" id="sl-mods">模組</div></div>
+  <div class="st"><div class="st-v" id="s-recs" style="color:#93c5fd">—</div><div class="st-l" id="sl-recs">記錄</div></div>
+  <div class="st"><div class="st-v" id="s-sync" style="color:#4ade80">—</div><div class="st-l" id="sl-sync">同步</div></div>
+  <div class="st"><div class="st-v" id="s-last" style="font-size:10px;color:#fbbf24">—</div><div class="st-l" id="sl-last">上次</div></div>
 </div>
 
 <!-- 雲端同步：全部同步／勾選同步 -->
@@ -874,7 +874,7 @@ var PORTAL_HUB=(window.GC&&GC.importHub)?GC.importHub.mount('#portalHub',{onDone
 </script>
 <!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
-<script src="vrt-fiber-home.js?v=20261204.3" defer></script>
+<script src="vrt-fiber-home.js?v=20261205.3" defer></script>
 <script src="ui-motion.js?v=20261204.3" defer></script>
 </body>
 </html>
