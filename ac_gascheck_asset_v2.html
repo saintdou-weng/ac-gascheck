@@ -406,7 +406,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <div class="fsect"><div class="fsect-t">📍 <span data-t="locationCustody">位置與保管</span></div>
       <div class="fg2">
         <div class="fld"><label data-t="location">位置</label><input id="f-lc" placeholder="GA Office 2F"></div>
-        <div class="fld"><label data-t="user">使用人</label><input id="f-us"></div><div class="fld"><label>Department / 部門 / ផ្នែក</label><input id="f-dept"></div><div class="fld"><label>Specification / 規格 / លក្ខណៈ</label><input id="f-spec"></div><div class="fld"><label>Year / 年份 / ឆ្នាំ</label><input id="f-year" type="number" min="1900" max="2100"></div><div class="fld" id="smart-code-field" hidden><label>Asset code / 指定資產編號 / លេខទ្រព្យ</label><input id="f-smart-code" placeholder="AOA001 / AHA001; blank = auto"></div>
+        <div class="fld"><label data-t="user">使用人</label><input id="f-us"></div><div class="fld"><label>Department / 部門 / ផ្នែក</label><input id="f-dept"></div><div class="fld"><label>Specification / 規格 / លក្ខណៈ</label><input id="f-spec"></div><div class="fld"><label>Year / 年份 / ឆ្នាំ</label><input id="f-year" type="number" min="1900" max="2100"></div><div class="fld" id="smart-code-field" hidden><label>Asset code / 指定資產編號 / លេខទ្រព្យ</label><input id="f-smart-code" oninput="upCP()" placeholder="AOA001 / AHA001; blank = auto"></div>
       </div>
       <div class="fg2">
         <div class="fld"><label data-t="purchaseDate">購入日期</label><input type="date" id="f-dt"></div>
@@ -983,7 +983,7 @@ function assetShareToSame(code){const a=assets.find(x=>x.code===code);if(!a||!ph
 function photoSrc(p){return (typeof GC!=='undefined'&&GC.photo&&GC.photo.src)?GC.photo.src(p):String(p||'');}
 function lightbox(src){if(!src)return;document.getElementById('lb-img').src=photoSrc(src);openM('m-lb')}
 function calcTV(){const q=parseFloat(document.getElementById('f-qt').value)||0,u=parseFloat(document.getElementById('f-up').value)||0;document.getElementById('f-tv').value=q&&u?'$'+numText(q*u,{minimumFractionDigits:2,maximumFractionDigits:2}):''}
-function upCP(){if(editCode){document.getElementById('cp-val').textContent=editCode;return}recomputeCounters();const t=document.getElementById('f-ct').value||'AOA';document.getElementById('cp-val').textContent=t+String(cnts[t]).padStart(3,'0')}
+function upCP(){const field=document.getElementById('f-smart-code');if(field&&!document.getElementById('smart-code-field').hidden&&field.value.trim()){document.getElementById('cp-val').textContent=field.value.trim().toUpperCase();return}if(editCode){document.getElementById('cp-val').textContent=editCode;return}recomputeCounters();const t=document.getElementById('f-ct').value||'AOA';document.getElementById('cp-val').textContent=t+String(cnts[t]).padStart(3,'0')}
 function syncZoneCodeType(){
   if(editCode)return;
   const zn=document.getElementById('f-zn').value,ct=document.getElementById('f-ct'),t=zn==='factory'?'AOA':'AHA';
@@ -1024,12 +1024,12 @@ function openAdd(){
   document.getElementById('dup-w').style.display='none';refreshFormTexts();upCP();openM('m-form');
 }
 function openEdit(code){
-  const smartExisting=assets.find(x=>x.code===code);document.getElementById('smart-code-field').hidden=true;document.getElementById('f-smart-code').value='';for(const [id,key] of [['f-dept','department'],['f-spec','specification'],['f-year','year']])document.getElementById(id).value=smartExisting?.[key]||'';
+  const smartExisting=assets.find(x=>x.code===code);document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;for(const [id,key] of [['f-dept','department'],['f-spec','specification'],['f-year','year']])document.getElementById(id).value=smartExisting?.[key]||'';
   const a=assets.find(x=>x.code===code);if(!a)return;
   editCode=code;formPhoto=photos[code]||null;
   document.getElementById('btn-del').classList.remove('hidden');
   document.getElementById('edit-banner').classList.remove('hidden');
-  document.getElementById('f-ct').value=code.startsWith('AOA')?'AOA':'AHA';document.getElementById('f-ct').disabled=true;
+  document.getElementById('f-ct').value=code.startsWith('AOA')?'AOA':'AHA';document.getElementById('f-ct').disabled=false;
   document.getElementById('f-zn').value=a.zone||'factory';document.getElementById('f-nm').value=a.name||'';
   document.getElementById('f-c2').value=catCode(a.category)||CATS[6];document.getElementById('f-st2').value=a.status||'active';
   document.getElementById('f-br').value=a.brand||'';document.getElementById('f-md').value=a.model||'';
@@ -1059,10 +1059,22 @@ async function _saveAsset(){
   const isNew=!editCode;
   if(editCode){
     const old=assets.find(x=>x.code===editCode);if(!old){cancelEdit(true);closeM('m-form');return toast(L('這筆資產已不存在（可能已被刪除）','This asset no longer exists (it may have been deleted)','ទ្រព្យនេះលែងមាន (ប្រហែលត្រូវបានលុប)'),'err');}
-    data.code=editCode;data.id=old.id||editCode;data.createdAt=old.createdAt||old.purchaseDate||_localTS();data.recordedBy=old.recordedBy||by;data.lastEditedBy=by;data.updatedAt=_localTS();
-    data.history=[...(old.history||[]),{type:'edit',date:_localTS(),actor:by,before:assetSnapshot(old),after:assetSnapshot(data)}];
+    const requested=document.getElementById('f-smart-code').value.trim().toUpperCase().replace(/[\s_-]+/g,'');
+    if(!/^(AOA|AHA)\d{3}$/.test(requested)||!Number(requested.slice(3)))return flagField('f-smart-code',L('請輸入正式資產編號 AOA/AHA＋三位數','Enter AOA/AHA plus three digits','បញ្ចូលលេខទ្រព្យ'));
+    const changing=requested!==editCode;
+    if(changing){
+      if(assets.some(x=>x.code===requested)||(window.ASSET_V29?ASSET_V29.tombstones():[]).some(x=>String(x.code||x.id)===requested))return flagField('f-smart-code',L('編號已存在或曾刪除；不可覆蓋另一物品，請重新配對照片。','Code already exists or was deleted; reassign the photo instead.','លេខមានរួច'));
+      if(assetOpenRequests(old).length)return toast(L('尚有轉移／報廢核可，請先結案','Resolve pending transfer/disposal first','បញ្ចប់សំណើជាមុន'),'err');
+      if(window.ItemLinks&&ItemLinks.find([editCode],'asset').length)return toast(L('此編號有跨平台連動，請先核對連動','Cross-platform links exist; review before changing code','ពិនិត្យតំណជាមុន'),'err');
+      if(!confirm(L('確認更正資產編號 '+editCode+' → '+requested+'？舊編號保留異動紀錄，照片隨資產移動。','Change asset code '+editCode+' → '+requested+'? History and photos follow the asset.','បញ្ជាក់ប្តូរលេខទ្រព្យ?')))return;
+    }
+    data.code=requested;data.id=requested;data.createdAt=old.createdAt||old.purchaseDate||_localTS();data.recordedBy=old.recordedBy||by;data.lastEditedBy=by;data.updatedAt=_localTS();
+    data.history=[...(old.history||[]),{type:'edit',date:_localTS(),actor:by,before:{...assetSnapshot(old),code:editCode},after:{...assetSnapshot(data),code:requested},...(changing?{desc:'Asset code correction '+editCode+' → '+requested}: {})}];
     /* 11/29 照片標準：換了新照片，舊照片退到「以前的標準照」，不覆蓋掉 */{const prevPh=photos[editCode];if(prevPh&&formPhoto&&prevPh!==formPhoto){const h=Array.isArray(old.photoHist)?old.photoHist.slice():[];if(h.indexOf(prevPh)<0)h.unshift(prevPh);data.photoHist=h;}}
-    assets=assets.map(a=>a.code===editCode?Object.assign({},a,data):a);photos[editCode]=formPhoto||undefined;if(!formPhoto)delete photos[editCode];
+    const oldCode=editCode;data.photos=formPhoto?[formPhoto]:[];
+    assets=assets.map(a=>a.code===oldCode?Object.assign({},a,data):a);
+    if(changing){if(window.ASSET_V29)ASSET_V29.addTombstone(old,'code_corrected_to_'+requested);delete photos[oldCode];assets.forEach(x=>{if(x.photoRef===oldCode){x.photoRef=requested;x.updatedAt=data.updatedAt;}});recomputeCounters();}
+    if(formPhoto)photos[requested]=formPhoto;else delete photos[requested];
   }else{
     const t=document.getElementById('f-ct').value,requested=document.getElementById('smart-code-field').hidden?'':document.getElementById('f-smart-code').value.trim().toUpperCase().replace(/\s+/g,'');let nc;
     if(requested){if(!/^(AOA|AHA)\d{3}$/.test(requested)||!Number(requested.slice(3)))return flagField('f-smart-code','Invalid asset code / 編號須 AOA 或 AHA 加三位數');if(assets.some(x=>x.code===requested)||(window.ASSET_V29?ASSET_V29.tombstones():[]).some(x=>String(x.code||x.id)===requested))return flagField('f-smart-code','Code already exists or deleted / 編號已存在或曾刪除');nc=requested;}else nc=genCode(t);
@@ -1119,7 +1131,7 @@ async function assetManagePhotos(code){
     compress:f=>(typeof GC!=='undefined'&&GC.photo&&GC.photo.compress)?GC.photo.compress(f,1024,0.7):VRTPhotoStd.compress(f,1024,0.8),
     onChange:()=>{assetPhotoBack(a,it);saveLocal();render();saveToGAS();},onImport:assetSmartPhotos});
 }
-async function assetSmartPhotos(){try{await assetLoad('./vrt-photo-std-v1.js?v=20261207.2');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-object-photo-v1.js?v=20261207.2');const cat=new URLSearchParams(location.search).get('cat');await VRTObjectPhoto.open({L,title:L('資產智慧拍照','Smart asset photos','ថតរូបទ្រព្យ'),items:()=>assets,keyOf:x=>x.code,labelOf:x=>x.name,maxW:1024,apply:(x,d,role,note)=>{const it=assetPhotoItem(x);it.photoRoles=x.photoRoles||{};it.photoNotes=x.photoNotes||{};const p=VRTObjectPhoto.plan(it,d,role,note,1);if(p.changed){assetPhotoBack(x,p.item);x.photoRoles=p.item.photoRoles;x.photoNotes=p.item.photoNotes;}return p.changed;},done:async(n,processed)=>{if(processed){saveLocal();const stored=JSON.parse(localStorage.getItem('vrt_a7')||'[]'),ph=JSON.parse(localStorage.getItem('vrt_photos')||'{}');if(assets.some(x=>x.photoRoles&&Object.keys(x.photoRoles).length&&(!stored.some(y=>y.code===x.code&&y.updatedAt===x.updatedAt)||ph[x.code]!==photos[x.code])))throw Error('Local photo read-back failed / 本機照片回讀失敗');render();await saveToGAS();}},openItem:openDetail,create:(code,src)=>{openAdd();if(cat&&CATS.includes(cat))document.getElementById('f-c2').value=cat;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;if(code)document.getElementById('f-ct').value=code.slice(0,3);formPhoto=src;showPup(src);}});}catch(e){toast('⚠ '+e.message,'err');}}
+async function assetSmartPhotos(initial){try{await assetLoad('./vrt-photo-std-v1.js?v=20261207.2');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-object-photo-v1.js?v=20261207.3');const cat=new URLSearchParams(location.search).get('cat');await VRTObjectPhoto.open({L,title:L('資產智慧拍照','Smart asset photos','ថតរូបទ្រព្យ'),items:()=>assets,keyOf:x=>x.code,labelOf:x=>x.name,initial,strictAssetCodes:true,maxW:1024,apply:(x,d,role,note)=>{const it=assetPhotoItem(x);it.photoRoles=x.photoRoles||{};it.photoNotes=x.photoNotes||{};const p=VRTObjectPhoto.plan(it,d,role,note,1);if(p.changed){assetPhotoBack(x,p.item);x.photoRoles=p.item.photoRoles;x.photoNotes=p.item.photoNotes;}return p.changed;},done:async(n,processed)=>{if(processed){saveLocal();const stored=JSON.parse(localStorage.getItem('vrt_a7')||'[]'),ph=JSON.parse(localStorage.getItem('vrt_photos')||'{}');if(assets.some(x=>x.photoRoles&&Object.keys(x.photoRoles).length&&(!stored.some(y=>y.code===x.code&&y.updatedAt===x.updatedAt)||ph[x.code]!==photos[x.code])))throw Error('Local photo read-back failed / 本機照片回讀失敗');render();await saveToGAS();}},openItem:openDetail,create:(code,src)=>{openAdd();if(cat&&CATS.includes(cat))document.getElementById('f-c2').value=cat;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;if(code)document.getElementById('f-ct').value=code.slice(0,3);formPhoto=src;showPup(src);}});}catch(e){toast('⚠ '+e.message,'err');}}
 async function assetImportPhotos(){
   try{await assetLoad('./vrt-photo-std-v1.js?v=20261207.2');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-photo-chart-v1.js?v=20261129a');}catch(e){return toast('⚠ '+L('照片元件載入失敗','Photo tool failed to load','មិនអាចផ្ទុក'),'err');}
   VRTPhotoChart.open({L:L,title:L('資產照片匯入','Asset photo import','នាំចូលរូបទ្រព្យ'),items:()=>assets,keyOf:a=>a.code,labelOf:a=>a.name||'',maxW:1024,
@@ -1963,7 +1975,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
           '<div class="gip-cap" style="margin-top:10px">'+esc(L3('轉移／報廢會送到 Telegram 等 Paul 核可；刪除會先問一次。','Transfer / disposal go to Telegram for Paul to approve; delete asks first.','ផ្ទេរ/ជម្រះចោល ផ្ញើទៅ Telegram ឱ្យ Paul អនុម័ត'))+'</div>';}}
     ],
     actions:{
-      addPhoto:a=>setPhoto(a),
+      addPhoto:a=>assetSmartPhotos(a.code),
       viewPhoto:a=>{if(shPh(a))lightbox(shPh(a));},
       status:(a,el)=>quickSt(a.code,el.getAttribute('data-st')),
       edit:a=>openEdit(a.code),
@@ -2005,5 +2017,49 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
 <!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js?v=20261207.0432" defer></script>
 <script src="ui-motion.js?v=20261207.0432" defer></script>
+<script>
+(function(){
+ const beforeName='plastic chair',afterName='office chair',norm=v=>String(v||'').trim().toLowerCase();
+ function original(x){const h=(x.history||[]).slice().reverse().find(y=>y.type==='edit'&&norm(y.before?.name)===beforeName&&norm(y.after?.name)===afterName&&y.before?.zone==='expat');return h&&h.before;}
+ function plan028(rows,pics,dead,stamp,actor){
+   const bad=rows.find(x=>x.code==='AHA028'),existing=rows.find(x=>x.code==='AOA028'),prior=bad&&original(bad);
+   if(bad&&norm(bad.name)===beforeName&&existing&&norm(existing.name)===afterName)return {done:true};
+   if(!bad||!prior||norm(bad.name)!==afterName||bad.zone!=='factory'||existing||(dead||[]).some(x=>String(x.code||x.id)==='AOA028'))throw Error('Records changed or target exists; manual review required / 清冊已有變更，請人工核對');
+   const src=pics.AHA028||assetPhotoValue(bad.photos);
+   if(!src)throw Error('Misassigned photo unavailable / 錯配照片不存在');
+   const restored={...bad,...prior,code:'AHA028',id:'AHA028',category:catCode(prior.category)||'dorm_furniture',photos:[],photoRef:'',photoHist:(bad.photoHist||[]).filter(x=>x!==src),photoStage:{},photoRoles:{},photoNotes:{},updatedAt:stamp,lastEditedBy:actor};
+   restored.history=[...(bad.history||[]),{type:'edit',date:stamp,actor,before:assetSnapshot(bad),after:assetSnapshot(restored),desc:'Restore original dorm asset; misassigned office chair image moved to AOA028'}];
+   const newAsset={id:'AOA028',code:'AOA028',zone:'factory',name:'Office Chair',category:'office_furniture',status:'active',brand:'',model:'',color:'Black',size:'',qty:1,unit:'pcs',unitPrice:'',location:'',user:'',purchaseDate:'',remark:'',recordedBy:actor,lastEditedBy:actor,createdAt:stamp,updatedAt:stamp,photos:[src],photoHist:[],photoStage:{},photoRoles:{},photoNotes:{}};
+   newAsset.history=[{type:'created',date:stamp,actor,after:assetSnapshot(newAsset),desc:'Physical asset label AOA028; photo moved from mistaken AHA028 assignment'}];
+   const ph={...pics,AOA028:src};delete ph.AHA028;
+   return {rows:rows.map(x=>x===bad?restored:x).concat(newAsset),photos:ph};
+ }
+ window.assetRepair028Plan=plan028;
+ window.assetRepair028=async function(){
+   const b=document.getElementById('asset-repair-028');if(b)b.disabled=true;
+   try{
+     if(!window.GC||!GC.sync||!GC.sync.download||!GC.sync.upload)throw Error('Cloud sync is not available / 雲端未就緒');
+     if(GC.sync.hasPending&&GC.sync.hasPending('asset'))throw Error('Pending changes: sync first / 請先完成原有同步');
+     const down=await GC.sync.download('asset',{silent:true});
+     if(!down||down.ok===false||down.unmounted||down.busy||down.error)throw Error('Cloud read incomplete / 雲端讀取未完成');
+     const bad=assets.find(x=>x.code==='AHA028');if(bad&&assetOpenRequests(bad).length)throw Error('Pending asset approval / 尚有核可案件');
+     if(assets.some(x=>x.code!=='AHA028'&&x.photoRef==='AHA028'))throw Error('Shared photo references require review / 其他資產正在共用此照，請先核對');
+     const actor=storedActor()||'Paul',stamp=_localTS(),p=plan028(assets,photos,ASSET_V29.tombstones(),stamp,actor);
+     if(p.done){toast('AOA028 / AHA028 already corrected','ok');if(b)b.textContent='✅ AOA028 / AHA028';return;}
+     if(!confirm(L('確認：恢復 AHA028 宿舍淺綠塑膠椅（原 303、原登記人不變）；建立 AOA028 黑色辦公椅並移入錯放照片？新辦公椅位置與購入日留空待補。','Restore original AHA028 plastic chair and create AOA028 office chair with the misplaced photo? Leave unverified location and purchase date blank.','បញ្ជាក់ការកែទ្រព្យទាំងពីរ?')))return;
+     assets=p.rows;photos=p.photos;recomputeCounters();saveLocal();render();
+     const up=await GC.sync.upload('asset',{silent:true,reason:'asset_code_photo_correction'});
+     if(!up||up.ok===false||up.unmounted||up.busy||up.error)throw Error('Saved locally; cloud sync pending / 已本機儲存，雲端尚待同步');
+     const read=await GC.sync.download('asset',{silent:true});
+     if(!read||read.ok===false||read.unmounted||read.busy||read.error)throw Error('Cloud read-back pending / 尚未完成雲端回讀');
+     if(norm(assets.find(x=>x.code==='AHA028')?.name)!==beforeName||norm(assets.find(x=>x.code==='AOA028')?.name)!==afterName||!photos.AOA028||photos.AHA028)throw Error('Read-back mismatch / 回讀不一致');
+     toast('✅ AOA028 / AHA028 corrected','ok');if(b)b.textContent='✅ AOA028 / AHA028';
+   }catch(e){toast('⚠ '+e.message,'err');}finally{if(b)b.disabled=false;}
+ };
+ if(new URLSearchParams(location.search).get('repair')==='028'){
+   const b=document.createElement('button');b.id='asset-repair-028';b.type='button';b.className='btn-imp';b.textContent='🔧 '+L('更正 AHA028 / AOA028','Correct AHA028 / AOA028','កែ AHA028 / AOA028');b.style.cssText='display:block;margin:8px auto;max-width:95%;padding:10px';b.onclick=window.assetRepair028;
+   const anchor=document.querySelector('[onclick="assetSmartPhotos()"]');if(anchor)anchor.insertAdjacentElement('afterend',b);else document.body.prepend(b);
+ }
+})();</script>
 </body>
 </html>
