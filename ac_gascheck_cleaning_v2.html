@@ -2746,7 +2746,7 @@ function validateCleaningTelegramSelection(ctx){
     var h='<div class="cinv-bar"><input placeholder="🔍 '+T('搜尋名稱、編號、位置','Search name, code, location','ស្វែងរក')+'" value="'+esc(Q)+'" oninput="clnInvSearch(this.value)">'+
       '<span>'+items.length+' '+T('筆','items','')+' · '+T('共','total','')+' '+tot+'</span>'+
       '<span class="cinv-seg"><button class="'+(VIEW==='card'?'on':'')+'" onclick="clnInvView(\'card\')">▦ '+T('卡片','Cards','កាត')+'</button><button class="'+(VIEW==='list'?'on':'')+'" onclick="clnInvView(\'list\')">☰ '+T('列表','List','បញ្ជី')+'</button></span>'+
-      '<a class="btn bo" style="font-size:12px" href="ac_gascheck_asset_v2.html?cat='+CUR+'">✏️ '+T('新增／修改','Add / edit','បន្ថែម')+'</a></div>';
+      '<a class="btn bo" style="font-size:12px" href="ac_gascheck_asset_v2.html?cat='+CUR+'&smartphoto=1">📷 '+T('智慧拍照','Smart photo','ថតរូប')+'</a><a class="btn bo" style="font-size:12px" href="ac_gascheck_asset_v2.html?cat='+CUR+'">✏️ '+T('新增／修改','Add / edit','បន្ថែម')+'</a></div>';
     if(!all.length) h+='<p style="font-size:12px;color:var(--t2,#64748b)">'+T('這台裝置還沒有資產資料，請先開一次「新增／修改」讓它同步。','No asset data on this device yet — open "Add / edit" once to sync.','')+'</p>';
     else if(!items.length) h+='<p style="font-size:12px;color:var(--t2,#64748b)">'+T('這一類還沒有登記。','Nothing registered in this category yet.','')+'</p>';
     else if(VIEW==='list'){

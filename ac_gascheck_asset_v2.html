@@ -334,7 +334,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <button class="btn-add" id="btn-add" onclick="openAdd()">＋ <span data-t="add">新增</span></button>
     <button class="btn-imp" onclick="openImport()">📥 <span data-t="import">匯入</span></button>
     <button class="btn-dl" onclick="exportExcel()">📤 <span data-t="export">匯出</span></button>
-    <button class="btn-imp" onclick="assetImportPhotos()" title="zip / Excel / PDF / Word / JPG / msg">🖼️ <span data-t="photoImport">匯入照片</span></button>
+    <button class="btn-imp" onclick="assetSmartPhotos()">📷 智慧拍照 / Smart photo</button><button class="btn-imp" onclick="assetImportPhotos()" title="zip / Excel / PDF / Word / JPG / msg">🖼️ <span data-t="photoImport">匯入照片</span></button>
     <button class="btn-dl" onclick="assetExportPhotos()">⬇ <span data-t="photoZip">照片 ZIP</span></button>
     <button class="btn-sm btn-log" onclick="openLog()" id="btn-log">📜 <span data-t="log">日誌</span></button>
     <button class="btn-lbl" onclick="openBatchPrint()">🏷️ <span data-t="labels">標籤</span></button>
@@ -406,7 +406,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <div class="fsect"><div class="fsect-t">📍 <span data-t="locationCustody">位置與保管</span></div>
       <div class="fg2">
         <div class="fld"><label data-t="location">位置</label><input id="f-lc" placeholder="GA Office 2F"></div>
-        <div class="fld"><label data-t="user">使用人</label><input id="f-us"></div>
+        <div class="fld"><label data-t="user">使用人</label><input id="f-us"></div><div class="fld"><label>Department / 部門 / ផ្នែក</label><input id="f-dept"></div><div class="fld"><label>Specification / 規格 / លក្ខណៈ</label><input id="f-spec"></div><div class="fld"><label>Year / 年份 / ឆ្នាំ</label><input id="f-year" type="number" min="1900" max="2100"></div><div class="fld" id="smart-code-field" hidden><label>Asset code / 指定資產編號 / លេខទ្រព្យ</label><input id="f-smart-code" placeholder="AOA001 / AHA001; blank = auto"></div>
       </div>
       <div class="fg2">
         <div class="fld"><label data-t="purchaseDate">購入日期</label><input type="date" id="f-dt"></div>
@@ -1011,7 +1011,7 @@ function cancelEdit(fromClose){
   if(!fromClose){closeM('m-form');if(wasEditing)toast(L('已取消編輯','Edit cancelled','បានបោះបង់ការកែ'),'info');}
 }
 function openAdd(){
-  editCode=null;formPhoto=null;
+  editCode=null;formPhoto=null;document.getElementById('smart-code-field').hidden=true;document.getElementById('f-smart-code').value='';for(const id of ['f-dept','f-spec','f-year'])document.getElementById(id).value='';
   document.getElementById('btn-del').classList.add('hidden');document.getElementById('edit-banner').classList.add('hidden');
   ['f-nm','f-br','f-md','f-cl','f-sz','f-lc','f-us','f-rm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
   const zone=curZone||'factory';
@@ -1024,6 +1024,7 @@ function openAdd(){
   document.getElementById('dup-w').style.display='none';refreshFormTexts();upCP();openM('m-form');
 }
 function openEdit(code){
+  const smartExisting=assets.find(x=>x.code===code);document.getElementById('smart-code-field').hidden=true;document.getElementById('f-smart-code').value='';for(const [id,key] of [['f-dept','department'],['f-spec','specification'],['f-year','year']])document.getElementById(id).value=smartExisting?.[key]||'';
   const a=assets.find(x=>x.code===code);if(!a)return;
   editCode=code;formPhoto=photos[code]||null;
   document.getElementById('btn-del').classList.remove('hidden');
@@ -1054,6 +1055,7 @@ async function _saveAsset(){
   if(!(up>=0))return flagField('f-up',L('單價不可為負數','Unit price cannot be negative','តម្លៃមិនអាចអវិជ្ជមាន'));
   rememberActor(by);
   const data={zone:document.getElementById('f-zn').value,name:nm,category:document.getElementById('f-c2').value,status:document.getElementById('f-st2').value,brand:document.getElementById('f-br').value.trim(),model:document.getElementById('f-md').value.trim(),color:document.getElementById('f-cl').value.trim(),size:document.getElementById('f-sz').value.trim(),qty,unit:document.getElementById('f-un').value.trim()||'pcs',unitPrice:up,location:document.getElementById('f-lc').value.trim(),user:document.getElementById('f-us').value.trim(),purchaseDate:document.getElementById('f-dt').value,remark:document.getElementById('f-rm').value.trim()};
+  data.department=document.getElementById('f-dept').value.trim();data.specification=document.getElementById('f-spec').value.trim();data.year=document.getElementById('f-year').value.trim();
   const isNew=!editCode;
   if(editCode){
     const old=assets.find(x=>x.code===editCode);if(!old){cancelEdit(true);closeM('m-form');return toast(L('這筆資產已不存在（可能已被刪除）','This asset no longer exists (it may have been deleted)','ទ្រព្យនេះលែងមាន (ប្រហែលត្រូវបានលុប)'),'err');}
@@ -1062,7 +1064,8 @@ async function _saveAsset(){
     /* 11/29 照片標準：換了新照片，舊照片退到「以前的標準照」，不覆蓋掉 */{const prevPh=photos[editCode];if(prevPh&&formPhoto&&prevPh!==formPhoto){const h=Array.isArray(old.photoHist)?old.photoHist.slice():[];if(h.indexOf(prevPh)<0)h.unshift(prevPh);data.photoHist=h;}}
     assets=assets.map(a=>a.code===editCode?Object.assign({},a,data):a);photos[editCode]=formPhoto||undefined;if(!formPhoto)delete photos[editCode];
   }else{
-    const t=document.getElementById('f-ct').value,nc=genCode(t);
+    const t=document.getElementById('f-ct').value,requested=document.getElementById('smart-code-field').hidden?'':document.getElementById('f-smart-code').value.trim().toUpperCase().replace(/\s+/g,'');let nc;
+    if(requested){if(!/^(AOA|AHA)\d{3}$/.test(requested)||!Number(requested.slice(3)))return flagField('f-smart-code','Invalid asset code / 編號須 AOA 或 AHA 加三位數');if(assets.some(x=>x.code===requested)||(window.ASSET_V29?ASSET_V29.tombstones():[]).some(x=>String(x.code||x.id)===requested))return flagField('f-smart-code','Code already exists or deleted / 編號已存在或曾刪除');nc=requested;}else nc=genCode(t);
     data.code=nc;data.id=nc;data.createdAt=_localTS();data.updatedAt=data.createdAt;data.recordedBy=by;data.lastEditedBy=by;data.history=[{type:'created',date:data.createdAt,actor:by,after:assetSnapshot(data)}];
     assets=[data,...assets];if(formPhoto)photos[data.code]=formPhoto;
   }
@@ -1116,6 +1119,7 @@ async function assetManagePhotos(code){
     compress:f=>(typeof GC!=='undefined'&&GC.photo&&GC.photo.compress)?GC.photo.compress(f,1024,0.7):VRTPhotoStd.compress(f,1024,0.8),
     onChange:()=>{assetPhotoBack(a,it);saveLocal();render();saveToGAS();},onImport:assetImportPhotos});
 }
+async function assetSmartPhotos(){try{await assetLoad('./vrt-photo-std-v1.js?v=20261129a');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-object-photo-v1.js?v=20261207.1');const cat=new URLSearchParams(location.search).get('cat');await VRTObjectPhoto.open({L,title:L('資產智慧拍照','Smart asset photos','ថតរូបទ្រព្យ'),items:()=>assets,keyOf:x=>x.code,labelOf:x=>x.name,maxW:1024,apply:(x,d,role,note)=>{const it=assetPhotoItem(x);it.photoRoles=x.photoRoles||{};it.photoNotes=x.photoNotes||{};const p=VRTObjectPhoto.plan(it,d,role,note,1);if(p.changed){assetPhotoBack(x,p.item);x.photoRoles=p.item.photoRoles;x.photoNotes=p.item.photoNotes;}return p.changed;},done:async n=>{if(n){saveLocal();render();await saveToGAS();}},openItem:openDetail,create:(code,src)=>{openAdd();if(cat&&CATS.includes(cat))document.getElementById('f-c2').value=cat;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;if(code)document.getElementById('f-ct').value=code.slice(0,3);formPhoto=src;showPup(src);}});}catch(e){toast('⚠ '+e.message,'err');}}
 async function assetImportPhotos(){
   try{await assetLoad('./vrt-photo-std-v1.js?v=20261129a');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-photo-chart-v1.js?v=20261129a');}catch(e){return toast('⚠ '+L('照片元件載入失敗','Photo tool failed to load','មិនអាចផ្ទុក'),'err');}
   VRTPhotoChart.open({L:L,title:L('資產照片匯入','Asset photo import','នាំចូលរូបទ្រព្យ'),items:()=>assets,keyOf:a=>a.code,labelOf:a=>a.name||'',maxW:1024,
@@ -1401,7 +1405,7 @@ function exportLog(){
 function exportExcel(){
   const live=assets.filter(a=>a&&!a._deleted);
   if(!live.length){toast(L('無資料可匯出','No data to export','គ្មានទិន្នន័យសម្រាប់នាំចេញ'),'err');return}
-  const cols=[['code',tt('code'),12],['name',tt('name'),25],['category',tt('category'),20],['brand',tt('brand'),12],['model',tt('model'),15],['color',tt('color'),10],['size',tt('size'),12],['qty',tt('qty'),6],['unit',tt('unit'),6],['unitPrice',tt('unitPriceUsd'),12],['zone',tt('zone'),14],['location',tt('location'),18],['user',tt('user'),12],['status',tt('status'),12],['purchaseDate',tt('purchaseDate'),12],['recordedBy',tt('recordedBy'),12],['remark',tt('remark'),20],['history',L('異動記錄','History','ប្រវត្តិ'),60]];
+  const cols=[['code',tt('code'),12],['name',tt('name'),25],['category',tt('category'),20],['brand',tt('brand'),12],['model',tt('model'),15],['color',tt('color'),10],['size',tt('size'),12],['qty',tt('qty'),6],['unit',tt('unit'),6],['unitPrice',tt('unitPriceUsd'),12],['zone',tt('zone'),14],['location',tt('location'),18],['user',tt('user'),12],['status',tt('status'),12],['purchaseDate',tt('purchaseDate'),12],['recordedBy',tt('recordedBy'),12],['remark',tt('remark'),20],['history',L('異動記錄','History','ប្រវត្តិ'),60],['department','Department / 部門',16],['specification','Specification / 規格',20],['year','Year / 年份',10]];
   const val=(a,k)=>k==='category'?catLabel(a.category):k==='zone'?znLabel(a.zone):k==='status'?stLabel(a.status):k==='history'?(a.history||[]).map(h=>`${h.date}: ${describeHistory(h)}`).join(' | ').slice(0,32000):k==='qty'?(+a.qty||1):k==='unitPrice'?(a.unitPrice===''||a.unitPrice==null?'':+a.unitPrice):(a[k]==null?'':a[k]);
   const aoa=[cols.map(c=>c[1])].concat(live.map(a=>cols.map(c=>val(a,c[0]))));
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map(c=>({wch:c[2]}));
@@ -1759,7 +1763,7 @@ if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(b
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureAssetUi);else{ensureAssetUi();if(typeof applyStatic==='function')applyStatic();}
   /* ?cat=kitchen_equipment 之類：從清潔頁的清冊按鈕進來，先篩好那一類 */
-  setTimeout(function(){try{var c=new URLSearchParams(location.search).get('cat');var fc=document.getElementById('f-cat');if(c&&fc&&CATS.indexOf(c)>=0){fc.value=c;if(typeof render==='function')render()}}catch(e){}},1200);
+  setTimeout(function(){try{var c=new URLSearchParams(location.search).get('cat');var fc=document.getElementById('f-cat');if(c&&fc&&CATS.indexOf(c)>=0){fc.value=c;if(typeof render==='function')render()}if(new URLSearchParams(location.search).get('smartphoto')==='1')assetSmartPhotos()}catch(e){}},1200);
   if(window.GC&&GC.storage&&GC.storage.ready)GC.storage.ready.then(hydrateAsset);else hydrateAsset();
   window.ASSET_V29={tombstones,setTombstones,addTombstone,normalizeCode,isFormalCode,hasRealName,cleanupMalformed,queueCleanupSync};
 })();
