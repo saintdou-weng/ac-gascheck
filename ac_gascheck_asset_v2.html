@@ -374,7 +374,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
   </div>
   <div class="edit-banner hidden" id="edit-banner">✏️ <span data-t="editing">編輯中</span>：<b id="edit-banner-code"></b> <button type="button" class="btn-sec btn-mini" onclick="cancelEdit()" data-t="cancel">取消</button></div>
   <div class="mbody">
-    <div class="cprev"><div class="cprev-lbl" data-t="autoCode">自動編號</div><div class="cprev-val" id="cp-val">AOA001</div></div>
+    <div class="cprev"><div class="cprev-lbl" data-t="autoCode">自動編號</div><div class="cprev-val" id="cp-val">AOA001</div></div><div class="fld" id="smart-code-field" hidden><label>✏️ Asset code / 修改資產編號 / លេខទ្រព្យ</label><input id="f-smart-code" oninput="upCP()" placeholder="AOA001 / AHA001; blank = auto"></div>
     <div class="fsect"><div class="fsect-t">📋 <span data-t="basicInfo">基本資訊</span></div>
       <div class="fg2">
         <div class="fld"><label><span data-t="codeType">編碼類型</span> <span class="req">*</span></label><select id="f-ct" onchange="upCP()"></select></div>
@@ -406,7 +406,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <div class="fsect"><div class="fsect-t">📍 <span data-t="locationCustody">位置與保管</span></div>
       <div class="fg2">
         <div class="fld"><label data-t="location">位置</label><input id="f-lc" placeholder="GA Office 2F"></div>
-        <div class="fld"><label data-t="user">使用人</label><input id="f-us"></div><div class="fld"><label>Department / 部門 / ផ្នែក</label><input id="f-dept"></div><div class="fld"><label>Specification / 規格 / លក្ខណៈ</label><input id="f-spec"></div><div class="fld"><label>Year / 年份 / ឆ្នាំ</label><input id="f-year" type="number" min="1900" max="2100"></div><div class="fld" id="smart-code-field" hidden><label>Asset code / 指定資產編號 / លេខទ្រព្យ</label><input id="f-smart-code" oninput="upCP()" placeholder="AOA001 / AHA001; blank = auto"></div>
+        <div class="fld"><label data-t="user">使用人</label><input id="f-us"></div><div class="fld"><label>Department / 部門 / ផ្នែក</label><input id="f-dept"></div><div class="fld"><label>Specification / 規格 / លក្ខណៈ</label><input id="f-spec"></div><div class="fld"><label>Year / 年份 / ឆ្នាំ</label><input id="f-year" type="number" min="1900" max="2100"></div>
       </div>
       <div class="fg2">
         <div class="fld"><label data-t="purchaseDate">購入日期</label><input type="date" id="f-dt"></div>
@@ -1011,7 +1011,7 @@ function cancelEdit(fromClose){
   if(!fromClose){closeM('m-form');if(wasEditing)toast(L('已取消編輯','Edit cancelled','បានបោះបង់ការកែ'),'info');}
 }
 function openAdd(){
-  editCode=null;formPhoto=null;document.getElementById('smart-code-field').hidden=true;document.getElementById('f-smart-code').value='';for(const id of ['f-dept','f-spec','f-year'])document.getElementById(id).value='';
+  editCode=null;formPhoto=null;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value='';for(const id of ['f-dept','f-spec','f-year'])document.getElementById(id).value='';
   document.getElementById('btn-del').classList.add('hidden');document.getElementById('edit-banner').classList.add('hidden');
   ['f-nm','f-br','f-md','f-cl','f-sz','f-lc','f-us','f-rm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
   const zone=curZone||'factory';
@@ -1076,7 +1076,7 @@ async function _saveAsset(){
     if(changing){if(window.ASSET_V29)ASSET_V29.addTombstone(old,'code_corrected_to_'+requested);delete photos[oldCode];assets.forEach(x=>{if(x.photoRef===oldCode){x.photoRef=requested;x.updatedAt=data.updatedAt;}});recomputeCounters();}
     if(formPhoto)photos[requested]=formPhoto;else delete photos[requested];
   }else{
-    const t=document.getElementById('f-ct').value,requested=document.getElementById('smart-code-field').hidden?'':document.getElementById('f-smart-code').value.trim().toUpperCase().replace(/\s+/g,'');let nc;
+    const t=document.getElementById('f-ct').value,requested=document.getElementById('f-smart-code').value.trim().toUpperCase().replace(/[\s_-]+/g,'');let nc;
     if(requested){if(!/^(AOA|AHA)\d{3}$/.test(requested)||!Number(requested.slice(3)))return flagField('f-smart-code','Invalid asset code / 編號須 AOA 或 AHA 加三位數');if(assets.some(x=>x.code===requested)||(window.ASSET_V29?ASSET_V29.tombstones():[]).some(x=>String(x.code||x.id)===requested))return flagField('f-smart-code','Code already exists or deleted / 編號已存在或曾刪除');nc=requested;}else nc=genCode(t);
     data.code=nc;data.id=nc;data.createdAt=_localTS();data.updatedAt=data.createdAt;data.recordedBy=by;data.lastEditedBy=by;data.history=[{type:'created',date:data.createdAt,actor:by,after:assetSnapshot(data)}];
     assets=[data,...assets];if(formPhoto)photos[data.code]=formPhoto;
