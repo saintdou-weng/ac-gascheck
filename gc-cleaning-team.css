@@ -18,3 +18,12 @@
 #factory-map-svg{width:100%;min-width:0!important;height:auto;display:block}.map-wrap{overflow:hidden!important}.bin-legend .bli{padding:6px 8px;font-size:12px}.bin-legend .bld{display:none}
 .ct-bin-modes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}#clean-bin-inventory .ct-toolbar .fi{max-width:300px}#clean-bin-legacy:empty{display:none}
 @media(max-width:600px){.ct-person-grid,.ct-location-grid,.ct-org-grid,.ct-bin-list{grid-template-columns:1fr}.ct-toolbar{align-items:stretch}.ct-toolbar>.btn{width:100%}.ct-dialog{max-height:92dvh}.ct-person{padding:12px}.ct-controls{align-items:stretch}.ct-controls>label,.ct-controls>.fi{flex-basis:100%}.ct-org-head{padding:12px}.ct-bin-row{min-height:70px}#bin-tbl{min-width:560px}}
+
+.ct-bin-photo{width:48px;height:48px;object-fit:cover;border-radius:8px;background:var(--card,#eff5f2);display:grid;place-items:center}
+.ct-bin-hero .ct-bin-photo{width:100%;max-height:240px;height:auto;min-height:64px;object-fit:contain}
+.ct-bin-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.ct-bin-fields .fi{display:block;width:100%;margin-top:4px}
+.ct-photo-file{display:block;max-width:100%;font:inherit}
+.ct-bin-row small,.ct-record-list small{display:block}
+.ct-record-list article{padding:10px 0;border-bottom:1px solid var(--bdr2,#dde4e2)}
+.ct-bin-row[hidden],.ct-choice[hidden]{display:none}

@@ -365,6 +365,7 @@ var MODS = [
 ];
 
 // 入口頁的 Push/Pull 也必須遵守「合併，不以少覆多」；不同模組的資料結構在這裡統一轉換。
+function portalDustbin(r){return !!r&&/^dustbin:/.test(String(r.id||''));}
 function portalRecords(m){
   try{
     if(m.id==='waterdrum') return ((typeof GC!=='undefined'&&GC.storage)?GC.storage.keys('wdr_'):Object.keys(localStorage)).filter(function(k){return /^wdr_\d{4}_\d{2}$/.test(k);}).reduce(function(a,k){
@@ -383,6 +384,7 @@ function portalRecords(m){
       if(m.id==='keymovement')try{d=d.concat(JSON.parse(localStorage.getItem('vrt_key_tombstones')||'[]')||[]);}catch(ignore){}
       return d;
     }
+    if(m.id==='cleaning')return (d.records||[]).filter(r=>!portalDustbin(r)).concat((d.bins||[]).filter(b=>b&&b.id).map(b=>Object.assign({},b,{id:'dustbin:'+b.id,date:String(b.date??b.updatedAt??b.lastClean??'').slice(0,10)})));
     return d&&Array.isArray(d.records)?d.records:[];
   }catch(e){return []}
 }
@@ -441,11 +443,19 @@ function portalWrite(m,list){
     return;
   }
   var raw=localStorage.getItem(m.lsKey),d=raw?JSON.parse(raw):null;
-  if(m.id==='dormitory'||m.id==='cleaning'){d=d&&typeof d==='object'&&!Array.isArray(d)?d:{};d.records=list;localStorage.setItem(m.lsKey,JSON.stringify(d));return;}
+  if(m.id==='dormitory'||m.id==='cleaning'){
+    d=d&&typeof d==='object'&&!Array.isArray(d)?d:{};
+    if(m.id==='cleaning'){
+      const bins=(list||[]).filter(portalDustbin).map(({id,...r})=>({...r,id:id.slice(8)}));
+      if(bins.length)d.bins=portalMerge(d.bins||[],bins,m);
+      d.records=(list||[]).filter(r=>!portalDustbin(r));
+    }else d.records=list;
+    localStorage.setItem(m.lsKey,JSON.stringify(d));return;
+  }
   localStorage.setItem(m.lsKey,JSON.stringify(list));
 }
 /* C12：統計只算有效記錄；已刪除墓碑（_deleted）只用於同步，不列入數字 */
-function portalLiveRecords(m){ return portalRecords(m).filter(function(r){return r&&!r._deleted;}); }
+function portalLiveRecords(m){ return portalRecords(m).filter(function(r){return r&&!r._deleted&&!portalDustbin(r);}); }
 function getCount() {
   return MODS.reduce(function(s,m){
     return s+portalLiveRecords(m).length;

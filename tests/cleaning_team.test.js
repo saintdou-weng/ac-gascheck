@@ -36,4 +36,10 @@ assert.equal(attendance.size,3);assert.equal(attendance.get('001').hrs,8,'overla
 assert.equal(attendance.get('001').status,'present');assert.equal(attendance.get('002').status,'no-punch');assert.equal(attendance.get('003').status,'no-punch');assert.equal(attendance.get('004'),undefined,'missing daily data does not imply absence');
 const bins=T.binRows([{id:'a',label:'A',bins:{1:'3',3:4}},{id:'b',label:'B',bins:{1:2,5:1,99:20}}]);
 assert.equal(bins.reduce((n,r)=>n+r.qty,0),10,'numeric bin counts must not concatenate or include unknown types');
+const sameName=T.roster({emp:[{emp_no:'001',name:'Same Name',position:'Cleaner',join_date:'2025-01-01',status:'離職'},{emp_no:'002',name:'Same Name',position:'Cleaner',join_date:'2026-12-01',status:'在職'}],joinleave:[{emp_no:'001',leave_date:'2026-11-30'}]});
+assert.equal(T.active(sameName[0],'2026-11-29'),true);
+assert.equal(T.active(sameName[0],'2026-12-02'),false);
+assert.deepEqual(T.recordRefs({cleaner:'Same Name',date:'2026-11-29'},sameName,{}),['hr:001']);
+assert.deepEqual(T.recordRefs({cleaner:'Same Name',date:'2026-12-02'},sameName,{}),['hr:002']);
+assert.deepEqual(T.recordRefs({cleaner:'Same Name',cleanerRefs:['hr:001'],date:'2026-11-29'},sameName,{}),['hr:001']);
 console.log('Cleaning people, kitchen migration, exact HR links, daily attendance and shared bin totals: PASS');

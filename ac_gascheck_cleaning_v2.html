@@ -186,8 +186,9 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
 <script src="./gc-import-hub.js?v=20261022a"></script>
 <script src="./ac-report-doc.js?v=20261022a"></script>
 <script src="./gc-report.js?v=20261022a"></script>
-<link rel="stylesheet" href="./gc-cleaning-team.css?v=20261128a">
-<script src="./gc-cleaning-team.js?v=20261129a"></script>
+<link rel="stylesheet" href="./gc-cleaning-team.css?v=20261207.1">
+<script src="./vrt-photo-std-v1.js?v=1.0.0"></script>
+<script src="./gc-cleaning-team.js?v=20261207.1"></script>
 </head>
 <body>
 <div class="topbar">
@@ -288,7 +289,7 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
 <!-- ═══ DUSTBIN MAP ═══ -->
 <div class="pane" id="pane-map"><div class="main">
   <div class="card"><div class="ch"><span class="ch-icon">🗺️</span><span class="ch-title" data-i="map-title">垃圾桶配置地圖</span><span class="ch-note" id="bin-total-count">0 個</span> <button onclick="binMap.addZone()" class="btn bg" style="padding:6px 12px;font-size:11px;margin-left:8px">＋ <span data-i="add-zone">新增區域</span></button></div>
-    <div class="ct-bin-modes"><button class="btn bo" onclick="document.getElementById('clean-bin-inventory').scrollIntoView({behavior:'smooth'})">☷ <span data-i="bin-mgmt">垃圾桶管理</span></button></div>
+    <div class="ct-bin-modes"><button type="button" class="btn bo" onclick="document.getElementById('clean-bin-legacy').scrollIntoView({behavior:'smooth'})">🗑️ <span data-i="add-bin">垃圾桶台帳</span></button><button class="btn bo" onclick="document.getElementById('clean-bin-inventory').scrollIntoView({behavior:'smooth'})">☷ <span data-i="bin-mgmt">垃圾桶管理</span></button></div>
     <div class="map-wrap">
       <svg id="factory-map-svg" class="map-svg" viewBox="0 0 800 340" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
@@ -304,23 +305,7 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
         <tbody id="bin-tbody"></tbody>
       </table></div>
       </div></div></div></details>
-  <details class="card"><summary class="ch" style="cursor:pointer"><span data-i="add-bin">新增個別登記</span></summary><div class="cb">
-      <div id="clean-bin-legacy" data-no-i18n></div>
-      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bdr2)">
-        <div style="font-size:11px;font-weight:700;color:var(--acc2);margin-bottom:8px" data-i="add-bin">新增垃圾桶</div>
-        <div class="fgrid c3">
-          <div class="fg"><div class="fl" data-i="f-area">區域</div><select class="fi" id="b-area"><option value="Cutting">Cutting 裁剪</option><option value="Sewing">Sewing 車縫</option><option value="Finishing">Finishing 成衣</option><option value="Warehouse">Warehouse 倉庫</option><option value="Canteen">Canteen 飯堂</option><option value="Office">Office 辦公室</option><option value="Toilet">Toilet 廁所</option><option value="Entrance">Entrance 入口</option></select></div>
-          <div class="fg"><div class="fl" data-i="f-bin-type">類型</div><select class="fi" id="b-type"><option value="general">General 一般</option><option value="fabric">Fabric 布料</option><option value="plastic">Plastic 塑膠</option><option value="metal">Metal 金屬</option><option value="paper">Paper 紙張</option><option value="hazard">Hazard ⚠️ 危廢</option></select></div>
-          <div class="fg"><div class="fl" data-i="f-bin-freq">頻率</div><select class="fi" id="b-freq"><option value="Daily">Daily 每日</option><option value="2x/Day">2x/Day</option><option value="Weekly">Weekly 每週</option></select></div>
-          <div class="fg"><div class="fl" data-i="f-bin-loc">位置描述</div><input class="fi" id="b-desc" placeholder="例：車縫區西南角"></div>
-          <div class="fg"><div class="fl" data-i="f-bin-resp">責任人</div><input class="fi" id="b-resp" placeholder="Cleaner name"></div>
-          <div class="fg" style="display:flex;align-items:flex-end;padding:8px">
-            <button class="btn bp" id="btn-bin-add" onclick="binMgmt.add()">＋ <span data-i="btn-add-bin">新增</span></button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </details>
+  <div class="card"><div class="cb" id="clean-bin-legacy" data-no-i18n></div></div>
 </div></div>
 
 <!-- ═══ 6S CHECK ═══ -->
@@ -966,6 +951,13 @@ function mergeCleaningRecord(a,b,keepFirstId){
   /* A3：較新的是刪除標記 → 只保留標記；較新的是重新輸入 → 明確標 _deleted:false 讓舊標記失效。 */
   if(newer._deleted){const t=Object.assign({},newer,{_deleted:true});if(keepFirstId&&a.id)t.id=a.id;return normalizeCleaningRecord(t);}
   const out=Object.assign({},older,newer);
+  if(!older._deleted){
+    const crewKey=x=>JSON.stringify(x.cleanerRefs?.length?x.cleanerRefs:x.cleaner||'');
+    const previous=[...(older.crewHistory||[]),...(newer.crewHistory||[])];
+    if(older.cleaner&&older.cleaner!==newer.cleaner)previous.push({cleaner:older.cleaner,cleanerRefs:older.cleanerRefs});
+    const crews=new Map(previous.filter(x=>x.cleaner&&crewKey(x)!==crewKey(newer)).map(x=>[crewKey(x),x]));
+    if(crews.size)out.crewHistory=[...crews.values()];
+  }
   if(older._deleted){out._deleted=false;delete out.deletedAt;}
   out.photos=Array.from(new Set(cleaningPhotosValue(a.photos).concat(cleaningPhotosValue(b.photos))));out.photoCount=Math.max(Number(a.photoCount)||0,Number(b.photoCount)||0,out.photos.length);
   ['telegramSentAt','summarySentAt','reviewSentAt','approvalSentAt'].forEach(k=>{out[k]=[a[k],b[k]].filter(Boolean).sort().pop()||out[k]||'';if(!out[k])delete out[k];});
@@ -984,8 +976,9 @@ function upsertCleaningRecords(current,incoming){
 }
 const CLEAN_SIXS_KIND='cleaning_sixs';
 function isCleaningSixsRow(r){return !!r&&(r._syncKind===CLEAN_SIXS_KIND||/^sixs:/.test(String(r.id||'')));}
-function cleaningToCloud(r){if(isCleaningSixsRow(r)){const x=Object.assign({},r);delete x.synced;return x;}const out=normalizeCleaningRecord(r);delete out.synced;delete out._localPending;return out;}
-function cleaningFromCloud(r){if(isCleaningSixsRow(r))return Object.assign({},r);const out=normalizeCleaningRecord(r);out.synced=true;return out;}
+function isCleaningBinRow(r){return !!r&&/^dustbin:/.test(String(r.id||''));}
+function cleaningToCloud(r){if(isCleaningSixsRow(r)||isCleaningBinRow(r)){const x=Object.assign({},r);delete x.synced;return x;}const out=normalizeCleaningRecord(r);delete out.synced;delete out._localPending;return out;}
+function cleaningFromCloud(r){if(isCleaningSixsRow(r)||isCleaningBinRow(r))return Object.assign({},r);const out=normalizeCleaningRecord(r);out.synced=true;return out;}
 /* C11：6S 記錄跟著清潔記錄一起走智慧同步（_syncKind 區分），不會混進清潔統計／Telegram。 */
 function sixsToSyncRow(x){return Object.assign({},x,{id:'sixs:'+String(x.id||'').replace(/^sixs:/,''),_syncKind:CLEAN_SIXS_KIND});}
 function sixsFromSyncRow(r){const x=Object.assign({},r);x.id=String(x.id||'').replace(/^sixs:/,'');delete x._syncKind;delete x.synced;return x;}
@@ -1001,18 +994,27 @@ function mergeSixsRecords(local,incoming){
 /* 雲端寫回：清潔記錄＋6S 分流；本機既有刪除標記不因清單缺少而消失。 */
 function cleaningWriteRecords(list){
   const tombs=(state.db().records||[]).filter(r=>r&&r._deleted);
-  state.replaceRecords(upsertCleaningRecords(tombs,(list||[]).filter(r=>!isCleaningSixsRow(r)).map(cleaningFromCloud)),{sync:false});
+  state.replaceRecords(upsertCleaningRecords(tombs,(list||[]).filter(r=>!isCleaningSixsRow(r)&&!isCleaningBinRow(r)).map(cleaningFromCloud)),{sync:false});
 }
 function cleaningCloudWrite(list){
   list=Array.isArray(list)?list:[];
   const sixsRows=list.filter(isCleaningSixsRow).map(sixsFromSyncRow);
   /* 合併而非取代：舊版後端若不回傳 6S 列，本機 6S 也不會被清空；刪除靠 tombstone 傳遞。 */
   if(sixsRows.length){const db=state.db();db.sixsRecords=GCX.prune(mergeSixsRecords(db.sixsRecords||[],sixsRows));}
+  const binRows=list.filter(isCleaningBinRow).map(({id,_syncBucket,...r})=>({...r,id:id.slice(8)}));
+  if(binRows.length){
+    const incoming=new Map(binRows.map(b=>[b.id,b]));
+    const existing=state.db().bins||[];
+    state.db().bins=existing.map(b=>{
+      const r=incoming.get(b.id);incoming.delete(b.id);
+      return r&&cleaningStamp(r)>=cleaningStamp(b)?r:b;
+    }).concat([...incoming.values()]);
+  }
   cleaningWriteRecords(list);
 }
 function cleaningCloudRead(){
   const db=state.db();
-  return compactCleaningRecords(db.records||[]).concat((db.sixsRecords||[]).filter(x=>x&&x.id).map(sixsToSyncRow));
+  return compactCleaningRecords(db.records||[]).concat((db.sixsRecords||[]).filter(x=>x&&x.id).map(sixsToSyncRow),(db.bins||[]).filter(x=>x&&x.id).map(b=>({...b,id:'dustbin:'+b.id,date:cleaningDateValue(b.date??b.updatedAt??b.lastClean??'')})));
 }
 
 /* Cleaning 智慧匯入必須把本平台匯出的 Slots 與六個勾選項還原；舊版只讀
@@ -1085,7 +1087,7 @@ var state = (() => {
     _locSlots[id]=_selSlots.slice();
     _locChecks[id]=copyChecks(_chkState);
   };
-  const ensureAllLocs = () => { if(!_autoLocs) return; (_db.locations||[]).forEach(l=>addLoc(l.id)); _selLocs=_selLocs.filter(id=>(_db.locations||[]).some(l=>l.id===id)); };
+  const ensureAllLocs = () => { if(!_autoLocs) return; (_db.locations||[]).filter(l=>!GCCleaningTeam.legacyArea(l)).forEach(l=>addLoc(l.id)); _selLocs=_selLocs.filter(id=>(_db.locations||[]).some(l=>l.id===id)); };
   const copyChecks = src => { const out={}; CHK_ITEMS.forEach(k=>out[k]=src&&Object.prototype.hasOwnProperty.call(src,k)?src[k]:null); return out; };
 
   const load = () => {
@@ -1093,7 +1095,10 @@ var state = (() => {
       const raw = localStorage.getItem(SK);
       if(raw) { const d=JSON.parse(raw); Object.assign(_db, d); }
     } catch(e) {}
-    _db.records=GCX.prune(compactCleaningRecords(_db.records||[]));
+    const records=_db.records||[];
+    const bins=records.filter(isCleaningBinRow).map(({id,...r})=>({...r,id:id.slice(8)}));
+    if(bins.length)_db.bins=mergeSixsRecords(bins,_db.bins);
+    _db.records=GCX.prune(compactCleaningRecords(records.filter(r=>!isCleaningBinRow(r))));
     if(!_db.sixsRecords) _db.sixsRecords=[];
     _db.sixsRecords=GCX.prune(_db.sixsRecords.filter(x=>x&&typeof x==='object').map(x=>x.id?x:Object.assign({},x,{id:'s6_legacy_'+cleaningHash(JSON.stringify(x))})));
     if(!_db.locations || !_db.locations.length){ _db.locations=[
@@ -1104,7 +1109,7 @@ var state = (() => {
       {id:'loc_canteen',    name:'Canteen',       type:'canteen', resp:'Phea'},
     ];/* 預設地點不給修訂時間：新手機或清除後，雲端設定一定優先，不會被預設值蓋掉。 */}
     _db.locations=normalizeCleaningLocations(_db.locations);
-    if(window.GCCleaningTeam)GCCleaningTeam.migrate(_db);
+    if(window.GCCleaningTeam){GCCleaningTeam.migrate(_db);GCCleaningTeam.ensureAreas(_db);}
     if(!_db.bins) _db.bins=[];
     if(!_db.cleaners) _db.cleaners=[];
     if(!_db.checkers) _db.checkers=[];
@@ -1138,7 +1143,7 @@ var state = (() => {
     renderRecordLocations();
   };
   const resetLocs = () => { _locManualCleaners.clear();_selLocs=[]; _locCleaners={}; _locSlots={}; _locChecks={}; _autoLocs=true; ensureAllLocs(); renderRecordLocations(); };
-  const getLocCleaner = id => {const loc=_db.locations.find(l=>l.id===id);if(_locManualCleaners.has(id))return _locCleaners[id]||'';return (loc&&window.GCCleaningTeam?GCCleaningTeam.defaultCleaner(loc):'') || _locCleaners[id] || '';};
+  const getLocCleaner = id => {const loc=_db.locations.find(l=>l.id===id);if(_locManualCleaners.has(id))return _locCleaners[id]||'';return loc&&window.GCCleaningTeam?GCCleaningTeam.defaultCleaner(loc,gv('r-date')):(_locCleaners[id]||'');};
   const setLocCleaner = (id,value,opt) => { if(opt&&opt.auto)_locManualCleaners.delete(id);else _locManualCleaners.add(id);_locCleaners[id]=String(value||''); cleaningMemoSet(m=>{if(value&&!(opt&&opt.auto))m.cleaners[id]=String(value);else delete m.cleaners[id];}); renderLocationCleanerAssignments(); };
   const applyDefaultCleaner = value => { const ids=_selLocs.filter(id=>_db.locations.find(l=>l.id===id)?.type!=='kitchen');ids.forEach(id=>{_locManualCleaners.add(id);_locCleaners[id]=String(value||'');}); cleaningMemoSet(m=>{m.defaultCleaner=String(value||'');if(value)ids.forEach(id=>{m.cleaners[id]=String(value);});}); renderLocationCleanerAssignments(); };
   /* 跟 SEC 一樣：全部 OK 按一次就全勾（id 空白＝所有地點）。 */
@@ -1177,11 +1182,11 @@ var state = (() => {
     const fillPeople=(id,list)=>{
       const el=document.getElementById(id); if(!el)return;
       const cur=el.value,names=[];(list||[]).forEach(n=>{const name=personName(n);if(name&&!names.includes(name))names.push(name);});
-      if(cur&&!names.includes(cur))names.push(cur);
+      if(id==='r-checker'&&cur&&!names.includes(cur))names.push(cur);
       el.innerHTML=`<option value="">${esc(i18n.t('select'))}</option>`+names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');
       el.value=cur;
     };
-    fillPeople('r-cleaner',_db.cleaners);fillPeople('s6-obs',_db.cleaners);fillPeople('r-checker',_db.checkers);
+    const cleaners=GCCleaningTeam.cleanerNames(_db.cleaners);fillPeople('r-cleaner',cleaners);fillPeople('s6-obs',cleaners);fillPeople('r-checker',_db.checkers);
     applyPeopleMemo();
     ensureAllLocs();
     renderRecordLocations();
@@ -1193,7 +1198,7 @@ var state = (() => {
     const m=cleaningMemo();
     [['r-checker',m.checker],['r-cleaner',m.defaultCleaner]].forEach(([id,name])=>{
       const el=document.getElementById(id); if(!el||el.value||!name) return;
-      if(![...el.options].some(o=>o.value===name)){const o=document.createElement('option');o.value=name;o.textContent=name;el.appendChild(o);}
+      if(![...el.options].some(o=>o.value===name)){if(id==='r-cleaner')return;const o=document.createElement('option');o.value=name;o.textContent=name;el.appendChild(o);}
       el.value=name;
     });
   };
@@ -1352,6 +1357,7 @@ function shiftCleanDate(id,delta){
   const d=new Date((el.value||de.fmt(new Date()))+'T00:00:00');
   d.setDate(d.getDate()+delta); el.value=de.fmt(d);
   if(id==='s6-date'){const show=document.getElementById('s6-date-show');if(show)show.textContent=el.value;}
+  if(id==='r-date')renderRecordLocations();
 }
 var rec = (() => {
   let submitting=false;
@@ -1394,7 +1400,7 @@ var rec = (() => {
       const out={
         id:batchId+'_'+index, batchId:batchId,
         timestamp:now, updatedAt:now, date:date, locId:locId, shift:'',
-        cleaner:state.getLocCleaner(locId), checker:gv('r-checker'), slots:state.getLocSlots(locId),
+        cleaner:state.getLocCleaner(locId), cleanerRefs:GCCleaningTeam.recordSnapshot(state.getLocCleaner(locId),date,locId), checker:gv('r-checker'), slots:state.getLocSlots(locId),
         checks:state.getLocChecks(locId), note:gv('r-note'),
         photos:photos.slice(), photoCount:photos.length, synced:false
       };
@@ -1556,14 +1562,14 @@ function applyCleaningCloudMeta(payload){
   }else if(typeof GC!=='undefined'&&GC.sync&&GC.sync.schedule)GC.sync.schedule('cleaning','newer_local_config');
   if(remoteWins){
     if(Array.isArray(meta.mapZones)&&meta.mapZones.length)db.mapZones=meta.mapZones.filter(z=>z&&z.id).map(z=>Object.assign({},z));
-    if(Array.isArray(meta.bins))db.bins=meta.bins.filter(b=>b&&b.id).map(b=>Object.assign({},b));
+    if(Array.isArray(meta.bins))db.bins=mergeSixsRecords(db.bins,meta.bins);
   }else if(!remoteRev){
     const byId=(a,b)=>{const m=new Map((a||[]).map(x=>[String(x.id),x]));(b||[]).forEach(x=>{if(x&&x.id&&!m.has(String(x.id)))m.set(String(x.id),Object.assign({},x));});return Array.from(m.values());};
     if(Array.isArray(meta.mapZones)&&meta.mapZones.length&&!(db.mapZones||[]).length)db.mapZones=meta.mapZones.map(z=>Object.assign({},z));
     if(Array.isArray(meta.bins))db.bins=byId(db.bins,meta.bins);
   }
   db.locations=normalizeCleaningLocations(db.locations);
-  if(window.GCCleaningTeam)GCCleaningTeam.migrate(db);
+  if(window.GCCleaningTeam){GCCleaningTeam.migrate(db);GCCleaningTeam.ensureAreas(db);}
   db.slots=cleaningSlotOptions(db.slots);
   if(meta.cfg&&typeof meta.cfg==='object')db.cfg=Object.assign({},db.cfg||{},meta.cfg);
   window._cleaningCloudApplying=true;
@@ -1900,11 +1906,12 @@ var areas = (() => {
   const render = () => {
     const grid=document.getElementById('areas-grid');
     const locs=state.db().locations;
+    const TLegacy=()=>GCX.L('歷史區域','Historical area','តំបន់ចាស់');
     if(!locs.length){grid.innerHTML=`<div class="es"><span class="esi">📍</span><br>${i18n.t('no-rec')}</div>`;return;}
     grid.innerHTML=locs.map(l=>{
       const cnt=GCX.live(state.db().records).filter(r=>r.locId===l.id).length;
       const icon=LOC_ICONS[cleaningLocTypeCode(l.type)]||'📌';
-      return`<div class="alc"><span class="ali">${icon}</span><div class="aln">${esc(l.name)}</div><div class="alct">${esc(cleaningAreaTypeLabel(l.type))} · ${cnt} ${i18n.t('records')}</div><button onclick="delArea('${esc(l.id)}')" aria-label="${esc(i18n.t('confirm-area-delete'))}" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px;margin-top:4px;min-width:36px;min-height:36px">✕</button></div>`;
+      return`<div class="alc"><span class="ali">${icon}</span><div class="aln">${esc(GCCleaningTeam.locLabel(l))}</div><div class="alct">${esc(cleaningAreaTypeLabel(l.type))} · ${cnt} ${i18n.t('records')} ${GCCleaningTeam.legacyArea(l)?' · '+esc(TLegacy()):''}</div>${GCCleaningTeam.legacyArea(l)||l.zh?'':`<button onclick="delArea('${esc(l.id)}')" aria-label="${esc(i18n.t('confirm-area-delete'))}" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px;margin-top:4px;min-width:36px;min-height:36px">✕</button>`}</div>`;
     }).join('');
     if(window.GCCleaningTeam)GCCleaningTeam.areaButtons();
     /* 2026-11-28 Paul：點區域卡片沒反應 → 整張卡都可點，打開這個區域的負責人員、出勤與分配（✕ 刪除鈕不受影響） */
@@ -1914,6 +1921,7 @@ var areas = (() => {
     let inv=document.getElementById('clean-inv-links');if(!inv){inv=document.createElement('div');inv.id='clean-inv-links';inv.className='card';grid.after(inv)}
     const A='ac_gascheck_asset_v2.html?cat=',LG=(typeof i18n!=='undefined'&&i18n.get)?i18n.get():'zh',T3=(z,e,k)=>LG==='en'?e:LG==='km'?k:z;
     inv.innerHTML='<div class="ch"><span class="ch-icon">📦</span><span class="ch-title">'+T3('設備與耗材清冊','Equipment & supplies registers','បញ្ជីឧបករណ៍ និងសម្ភារៈ')+'</span></div><p style="font-size:12px;color:var(--t2,#64748b);margin:4px 0 8px">'+T3('在 Asset 登記：編號、照片、數量、位置（A／B 廠）、狀態，可匯入匯出 Excel。','Registered in Asset: code, photo, quantity, location (Factory A/B), status, Excel import/export.','ចុះបញ្ជីក្នុង Asset។')+'</p><div style="display:flex;gap:6px;flex-wrap:wrap">'+
+      '<button type="button" class="btn bo" onclick="ui.tab(\'map\');document.getElementById(\'clean-bin-legacy\').scrollIntoView({block:\'start\'})">🗑️ '+T3('垃圾桶台帳','Dustbin register','បញ្ជីធុងសំរាម')+'</button>'+
       [['kitchen_equipment','🍳',T3('廚房設備','Kitchen equipment','ឧបករណ៍ផ្ទះបាយ')],['canteen_furniture','🪑',T3('A／B 廠食堂桌椅','Canteen tables & chairs (A/B)','តុ កៅអី អាហារដ្ឋាន')],['canteen_equipment','🍽️',T3('食堂設備','Canteen equipment','ឧបករណ៍អាហារដ្ឋាន')],['cleaning_tool','🧹',T3('清潔工具','Cleaning tools','ឧបករណ៍សម្អាត')],['cleaning_supply','🧴',T3('清潔耗材','Cleaning supplies','សម្ភារៈសម្អាត')]]
       .map(x=>'<button type="button" class="btn bo cinv-chip" data-cinv="'+x[0]+'" onclick="clnInvToggle(\''+x[0]+'\',this)">'+x[1]+' '+x[2]+' <span class="cinv-n"></span></button>').join('')+'</div><div id="cinv-panel"></div>';
     if(window.clnInvCounts)setTimeout(clnInvCounts,60);
@@ -2016,7 +2024,7 @@ var dataMgmt = (() => {
     if(Array.isArray(d.mapZones))db.mapZones=byIdNewer(db.mapZones,d.mapZones);
     if(Array.isArray(d.bins))db.bins=byIdNewer(db.bins,d.bins);
     if(d.personnel&&String(d.configUpdatedAt||'')>=String(db.configUpdatedAt||''))db.personnel=GCCleaningTeam.metadata(d.personnel);
-    if(window.GCCleaningTeam)GCCleaningTeam.migrate(db);
+    if(window.GCCleaningTeam){GCCleaningTeam.migrate(db);GCCleaningTeam.ensureAreas(db);}
     cfgChanged=before!==JSON.stringify([db.locations,db.cleaners,db.checkers,db.slots,db.mapZones,db.bins,db.personnel]);
     if(cfgChanged)state.touchConfig();
   };
@@ -2053,24 +2061,12 @@ var dataMgmt = (() => {
   return {exportAll, importAll, clear};
 })();
 
-/* ═══ BIN MGMT ═══ */
-const binMgmt = (() => {
-  const add = () => GCX.guard('clean-bin-add',async()=>{
-    const area=gv('b-area'),type=gv('b-type'),freq=gv('b-freq'),desc=gv('b-desc'),resp=gv('b-resp');
-    if(!desc){ui.toast('⚠️ '+i18n.t('f-bin-loc'),4500);GCX.invalid('b-desc');return;}
-    state.db().bins.push({id:'bin'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),area,type,freq,desc,resp,lastClean:de.fmt(new Date()),updatedAt:_localTS()});
-    state.touchConfig(); state.save(); binMap.render(); ui.toast('✅ '+i18n.t('bin-added'));
-    ['b-desc','b-resp'].forEach(id=>sv(id,''));
-  },'btn-bin-add');
-  return {add};
-})();
-
 /* ═══ HELPERS ═══ */
 function gv(id){const el=document.getElementById(id);return el?el.value.trim():'';}
 function sv(id,v){const el=document.getElementById(id);if(el)el.value=v;}
 function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
 function personName(v){return typeof v==='string'?v:(v&&typeof v==='object'?(v.name||v.label||v.id||''):'');}
-function locName(id){const l=state.db().locations.find(l=>l.id===id);return l?l.name:id||'—';}
+function locName(id){const l=state.db().locations.find(l=>l.id===id);return l?GCCleaningTeam.locLabel(l):id||'—';}
 function hasCleaningCheckValue(checks){return Object.values(checks||{}).some(v=>v===true||v===false);}
 function fmtChk(chks,k){const v=(chks||{})[k];return v===true?i18n.t('x-pass'):v===false?i18n.t('x-fail'):'—';}
 function binEmoji(t){return{general:'🗑️',fabric:'🟢',plastic:'🟠',metal:'⚫',paper:'📄',hazard:'⚠️'}[t]||'🗑️';}
@@ -2078,9 +2074,9 @@ function binEmoji(t){return{general:'🗑️',fabric:'🟢',plastic:'🟠',metal
 function renderRecordLocations(){
   const wrap=document.getElementById('locs-wrap');if(!wrap)return;
   const selected=state.getLocs();
-  wrap.innerHTML=(state.db().locations||[]).map(function(loc){
+  wrap.innerHTML=(state.db().locations||[]).filter(loc=>!GCCleaningTeam.legacyArea(loc)).map(function(loc){
     const icon=cleaningLocIcon(loc);
-    return `<div class="sl ${selected.includes(loc.id)?'sel':'none'}" onclick="state.toggleLoc('${esc(loc.id)}')">${icon} ${esc(loc.name)}</div>`;
+    return `<div class="sl ${selected.includes(loc.id)?'sel':'none'}" onclick="state.toggleLoc('${esc(loc.id)}')">${icon} ${esc(GCCleaningTeam.locLabel(loc))}</div>`;
   }).join('')||`<span style="padding:8px;color:var(--dim)">${i18n.t('no-data')}</span>`;
   const cnt=document.getElementById('sel-loc-count');if(cnt)cnt.textContent=selected.length+' '+i18n.t('selected');
   renderLocationCleanerAssignments();
@@ -2091,8 +2087,7 @@ function renderLocationCleanerAssignments(){
   const selected=state.getLocs(), db=state.db();
   if(!selected.length){wrap.innerHTML=`<div class="loc-cleaner-empty">${esc(i18n.t('select-location-first'))}</div>`;return;}
   const names=[];
-  (db.cleaners||[]).forEach(x=>{const n=personName(x);if(n&&!names.includes(n))names.push(n);});
-  selected.forEach(id=>{const loc=db.locations.find(x=>x.id===id),n=loc&&personName(loc.resp);if(n&&!names.includes(n))names.push(n);});
+  names.push(...GCCleaningTeam.cleanerNames(db.cleaners,gv('r-date')||undefined));
   wrap.innerHTML=selected.map(function(id){
     const loc=db.locations.find(x=>x.id===id), current=state.getLocCleaner(id);
     const locNames=names.slice();if(current&&!locNames.includes(current))locNames.push(current);
@@ -2138,7 +2133,7 @@ function renderStaff(){
   ['r-cleaner','s6-cleaner'].forEach(id=>{
     const sel=document.getElementById(id); if(!sel) return;
     const cur=sel.value;
-    const names=(db.cleaners||[]).map(personName).filter(Boolean);if(cur&&!names.includes(cur))names.push(cur);
+    const names=GCCleaningTeam.cleanerNames(db.cleaners);
     sel.innerHTML='<option value="">'+esc(i18n.t('select'))+'</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
     sel.value=cur;
   });
@@ -2182,7 +2177,6 @@ function delRec(id){
   else api.post({action:'delete',tool:'cleaning',id:id}).catch(function(){});
   refreshCleanOverview();updateDbInfo();ui.toast(i18n.t('deleted-sync'));
 }
-function delBin(id){if(!confirm(i18n.t('confirm-delete')))return;state.db().bins=state.db().bins.filter(b=>b.id!==id);state.save();binMap.render();}
 function delArea(id){if(!confirm(i18n.t('confirm-area-delete')))return;if(state.db().locations.find(l=>l.id===id)?.type==='kitchen')state.db().personnel.kitchenRemoved=true;state.db().locations=state.db().locations.filter(l=>l.id!==id);delete state.db().personnel.assignments[id];state.touchConfig();state.save();areas.render();state.populate();}
 function calcSixsScore(){sixs.calcScore();sixs.updateHeader();}
 
@@ -2210,6 +2204,7 @@ window.i18n=i18n; window.de=de; window.dash=dash; window.chs=chs;
     try {
       state.load();
       if(window.GCCleaningTeam)GCCleaningTeam.setup();
+      document.getElementById('r-date')?.addEventListener('change',renderRecordLocations);
       const initialLang = i18n.get();
       i18n.set(initialLang);
       state.resetChk(); updateTs(); setInterval(updateTs,1000);
@@ -2246,7 +2241,6 @@ window.refreshCleanOverview = refreshCleanOverview;
 
 // Free functions used in onclick
 if(typeof addBin==='function')      window.addBin=addBin;
-if(typeof delBin==='function')      window.delBin=delBin;
 if(typeof addSlot==='function')     window.addSlot=addSlot;
 if(typeof delSlot==='function')     window.delSlot=delSlot;
 if(typeof addLoc==='function')      window.addLoc=addLoc;
@@ -2637,7 +2631,7 @@ function validateCleaningTelegramSelection(ctx){
       fromCloud:cleaningFromCloud,
       extra:function(){
         const d=state.db();
-        return {cleaners:(d.cleaners||[]).map(personName).filter(Boolean),checkers:(d.checkers||[]).map(personName).filter(Boolean),locations:normalizeCleaningLocations(d.locations),slots:d.slots||DEF_SLOTS,mapZones:d.mapZones||[],bins:d.bins||[],cfg:d.cfg||{},personnel:GCCleaningTeam.metadata(d.personnel),configUpdatedAt:d.configUpdatedAt||''};
+        return {cleaners:(d.cleaners||[]).map(personName).filter(Boolean),checkers:(d.checkers||[]).map(personName).filter(Boolean),locations:normalizeCleaningLocations(d.locations),slots:d.slots||DEF_SLOTS,mapZones:d.mapZones||[],bins:(d.bins||[]).map(({photos,...b})=>b),cfg:d.cfg||{},personnel:GCCleaningTeam.metadata(d.personnel),configUpdatedAt:d.configUpdatedAt||''};
       },
       onRemote:applyCleaningCloudMeta,
       onTelegramSent:function(ctx){
@@ -2653,7 +2647,7 @@ function validateCleaningTelegramSelection(ctx){
       },
       onSync:function(list){
         /* setList（cloudWrite）已寫入；這裡只重畫，保留使用者正在填的表單與選擇。 */
-        state.populate();refreshCleanOverview();updateDbInfo();
+        state.populate();refreshCleanOverview();GCCleaningTeam.renderLegacyBins();updateDbInfo();
         if(typeof sixs!=='undefined'&&ui.current&&ui.current()==='sixs')sixs.renderHistory();
       },
       importSchema:{"date": ["日期", "date"], "locId": ["地點", "location", "loc", "ទីតាំង"], "shift": ["班別", "shift"], "cleaner": ["清潔人員", "cleaner", "អ្នកសម្អាត"], "checker": ["檢查人", "checker", "អ្នកត្រួតពិនិត្យ"], "slots": ["時段", "檢查時間", "slots", "check time"], "smell": ["氣味", "smell"], "light": ["燈光", "light"], "floor": ["地板", "floor"], "door": ["門", "door"], "corner": ["角落", "corner"], "ceiling": ["天花", "天花板", "ceiling"], "note": ["備註", "note", "ចំណាំ"], "photoCount": ["照片數", "photocount", "photo count"], "timestamp": ["提交時間", "submitted", "timestamp"]},
