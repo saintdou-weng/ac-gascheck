@@ -428,10 +428,84 @@
   function binList(rows) {
     return rows.filter(b=>!b._deleted).map(b=>'<button type="button" class="ct-bin-row" data-ct-action="bin-detail" data-id="'+E(b.id)+'" data-search="'+E(norm([binArea(b),b.desc,b.resp,binType(b),b.size,b.color].join(' ')))+'">'+binImage(b)+'<span><b>'+E(b.desc||binType(b))+'</b><small>'+E([binArea(b),binType(b),b.resp].filter(Boolean).join(' · '))+'</small></span><strong>'+E(b.qty==null?'—':b.qty)+'</strong><span>›</span></button>').join('');
   }
+  const binFilters={mode:'all',date:today(),type:'',loc:'',q:'',limit:80};
+  function filteredBins(){
+    const f=binFilters,[from,to]=f.mode==='all'?['','']:g.VRTLogScan.period(f.date,f.mode);
+    return (db().bins||[]).filter(b=>!b._deleted&&(!f.type||b.type===f.type)&&(!f.loc||b.locId===f.loc)&&
+      (!f.q||norm([binArea(b),b.desc,b.resp,binType(b),b.color,b.size].join(' ')).includes(norm(f.q)))&&
+      (!from||(()=>{const d=text(b.date??b.updatedAt??b.lastClean).slice(0,10);return d>=from&&d<=to;})()));
+  }
   function renderLegacyBins() {
     const root=$('clean-bin-legacy');if(!root)return;
-    const rows=(db().bins||[]).filter(b=>!b._deleted),qty=rows.reduce((n,b)=>n+(+b.qty||0),0);
-    root.innerHTML='<div class="ct-toolbar"><h3>'+L('垃圾桶台帳','Dustbin register','បញ្ជីធុងសំរាម')+' · '+rows.length+' '+L('筆','entries','កំណត់ត្រា')+' · '+qty+' '+L('個已登記數量','with recorded quantity','ចំនួនបានកត់ត្រា')+'</h3><button class="btn bp" data-ct-action="bin-add">'+L('新增垃圾桶','Add dustbin','បន្ថែមធុងសំរាម')+'</button></div><input class="fi" id="ct-register-search" placeholder="'+L('搜尋區域、種類或負責人','Search area, type or person','ស្វែងរកតំបន់ ប្រភេទ ឬបុគ្គលិក')+'"><div class="ct-bin-list">'+binList(rows)+'</div>';
+    const f=binFilters,rows=filteredBins(),qty=rows.reduce((n,b)=>n+(+b.qty||0),0);
+    const option=(v,l,value)=>'<option value="'+E(v)+'" '+(v===value?'selected':'')+'>'+E(l)+'</option>';
+    const button=(action,label)=>'<button type="button" class="btn bo" data-ct-action="'+action+'">'+label+'</button>';
+    const modes=[['all',L('全部','All','ទាំងអស់')],['day',L('日','Day','ថ្ងៃ')],['week',L('週','Week','សប្តាហ៍')],['month',L('月','Month','ខែ')],['year',L('年','Year','ឆ្នាំ')]];
+    root.innerHTML='<div class="ct-toolbar"><h3>'+L('垃圾桶台帳','Dustbin register','បញ្ជីធុងសំរាម')+' · '+rows.length+' '+L('筆','entries','កំណត់ត្រា')+' · '+qty+' '+L('個','bins','ធុង')+'</h3></div><div class="ct-actions">'+
+      button('bin-add',L('＋ 新增','＋ Add','＋ បន្ថែម'))+button('bin-import',L('匯入 Excel','Import Excel','នាំចូល Excel'))+button('bin-export',L('匯出 Excel','Export Excel','នាំចេញ Excel'))+
+      button('bin-up',L('☁↑ 上傳','☁↑ Upload','☁↑ ផ្ទុកឡើង'))+button('bin-down',L('☁↓ 下載','☁↓ Download','☁↓ ទាញយក'))+'</div><div class="ct-actions">'+
+      '<select class="fi" data-bin-filter="mode" aria-label="'+L('登記期間','Registration period','រយៈពេលចុះបញ្ជី')+'">'+modes.map(([v,l])=>option(v,l,f.mode)).join('')+'</select>'+
+      (f.mode!=='all'?'<input class="fi" type="date" data-bin-filter="date" value="'+E(f.date)+'">':'')+
+      '<select class="fi" data-bin-filter="type">'+option('',L('全部種類','All types','គ្រប់ប្រភេទ'),f.type)+BIN_KINDS.map(v=>option(v,binType({type:v}),f.type)).join('')+'</select>'+
+      '<select class="fi" data-bin-filter="loc">'+option('',L('全部區域','All areas','គ្រប់តំបន់'),f.loc)+db().locations.map(l=>option(l.id,locLabel(l),f.loc)).join('')+'</select>'+
+      '<input class="fi" id="ct-register-search" value="'+E(f.q)+'" placeholder="'+L('搜尋區域、種類或負責人','Search area, type or person','ស្វែងរកតំបន់ ប្រភេទ ឬបុគ្គលិក')+'"></div><div class="ct-bin-list">'+binList(rows.slice(0,f.limit))+'</div>'+
+      (rows.length>f.limit?button('bin-more',L('更多','More','បន្ថែម')+' ('+(rows.length-f.limit)+')'):'');
+  }
+  const BIN_KINDS=['general','fabric','plastic','metal','paper','hazard'];
+  const BIN_COLUMNS=[
+    ['id','Record ID','登記編號'],['date','Registration date','登記日期'],['locId','Area code','區域代號'],['area','Area','清潔區域'],
+    ['type','Type','種類'],['desc','Placement','位置'],['qty','Quantity','數量'],['size','Capacity','容量'],['color','Color','顏色'],
+    ['status','Condition','狀態'],['freq','Frequency','清理頻率'],['lastClean','Last cleaned','上次清理日'],
+    ['respRef','Employee ID','工號'],['resp','Responsible person','負責人'],['note','Notes','備註']
+  ];
+  function binRecordKey(b){
+    const loc=b.locId||db().locations.find(l=>norm(l.name)===norm(b.area)||norm(locLabel(l))===norm(b.area))?.id||b.area;
+    return [norm(loc),b.type,norm(b.desc)].join('|');
+  }
+  function binExport(){
+    const X=g.XLSX,book=X.utils.book_new();
+    const rows=filteredBins().map(b=>BIN_COLUMNS.map(([key])=>key==='area'?binArea(b):key==='date'?text(b.date??b.updatedAt??b.lastClean).slice(0,10):b[key]??''));
+    X.utils.book_append_sheet(book,X.utils.aoa_to_sheet([BIN_COLUMNS.map(c=>c[1]),...rows]),'Dustbins');
+    X.writeFile(book,'Cleaning_Dustbins_'+today()+'.xlsx');
+  }
+  function binImport(){
+    const S=g.VRTLogScan;
+    function normalizeBin(raw){
+      const r={...raw},loc=db().locations.find(l=>l.id===r.locId||norm(locLabel(l))===norm(r.area)||norm(l.name)===norm(r.area));
+      if(loc){r.locId=loc.id;r.area=locLabel(loc);}
+      r.type=BIN_KINDS.find(k=>k===r.type||norm(binType({type:k}))===norm(r.type))||'';
+      r.date=S.date(r.date);r.lastClean=S.date(r.lastClean);
+      if(r.respRef&&!r.respRef.startsWith('hr:'))r.respRef='hr:'+r.respRef;
+      r.qty=Number(r.qty);return r;
+    }
+    return S.open({
+      L,accept:'.xlsx,.xls,.xlsb,.xlsm,.csv',title:L('垃圾桶台帳','Dustbin register','បញ្ជីធុងសំរាម'),identities:['desc'],detailKeys:['qty'],dateOptional:true,
+      fields:BIN_COLUMNS.map(([key,en,zh])=>({key,label:L(zh,en),alias:[en,zh,key],type:key==='qty'?'number':key==='date'||key==='lastClean'?'date':'text',
+        ...(key==='locId'?{options:db().locations.map(l=>[l.id,locLabel(l)])}:key==='type'?{options:BIN_KINDS.map(k=>[k,binType({type:k})])}:{})})),
+      prepare:r=>[normalizeBin(r)],normalize:normalizeBin,blank:()=>({date:today(),type:'general'}),
+      valid:r=>!!(r.locId&&r.desc&&r.type&&Number.isInteger(r.qty)&&r.qty>0),
+      invalid:L('請填區域、種類、位置和正整數數量。','Enter area, type, placement and a positive whole number.','បំពេញតំបន់ ប្រភេទ ទីតាំង និងចំនួន។'),
+      commit:async batch=>{
+        const previous=db().bins||[],next=previous.slice(),byId=new Map(next.map((b,i)=>[b.id,i])),byKey=new Map(next.map((b,i)=>[binRecordKey(b),i]));
+        let added=0,updated=0,skipped=0;
+        for(const {row} of batch){
+          const key=binRecordKey(row),i=(row.id?byId.get(row.id):undefined)??byKey.get(key),old=next[i];
+          if(old?._deleted){skipped++;continue;}
+          const loc=db().locations.find(l=>l.id===row.locId),stamp=new Date().toISOString();
+          const values=Object.fromEntries(Object.entries(row).filter(([key,value])=>key!=='id'&&key!=='date'&&key!=='area'&&value!==''&&value!=null));
+          if(old&&Object.entries(values).every(([k,v])=>String(old[k]??'')===String(v))){skipped++;continue;}
+          const n={...old,...values,area:loc.name,id:old?.id||'BI-'+S.hash(key),date:old?.date||row.date||today(),updatedAt:stamp};
+          if(old){next[i]=n;updated++;}
+          else{byId.set(n.id,next.length);byKey.set(key,next.length);next.push(n);added++;}
+        }
+        if(added||updated){
+          db().bins=next;g.state.touchConfig();
+          if(g.state.save()===false){db().bins=previous;throw Error(L('本機儲存失敗','Local save failed','រក្សាទុកមិនបាន'));}
+          renderLegacyBins();
+        }
+        g.ui.toast(L('新增 ','Added ')+added+' · '+L('更新 ','Updated ')+updated+' · '+L('相同略過 ','Skipped ')+skipped);
+      }
+    },false);
   }
   function openBin(id) {
     const rows=(db().bins||[]).filter(b=>!b._deleted),index=rows.findIndex(b=>b.id===id),b=rows[index];
@@ -493,6 +567,9 @@
       resp:fields.respRef?(person(fields.respRef)?.en||person(fields.respRef)?.name||old?.resp||''):old?.respRef?'':old?.resp||'',
       photos:form.photoData?[form.photoData]:(old?.photos||[]),date:old?text(old.date??old.updatedAt??old.lastClean).slice(0,10):now.slice(0,10),updatedAt:now};
     const prior=db().bins||[];
+    if(prior.some(b=>b.id!==old?.id&&!b._deleted&&binRecordKey(b)===binRecordKey(row))){
+      g.ui.toast(L('同區已有相同種類和位置，請編輯原紀錄。','This location and type are already registered. Edit the existing entry.','ទីតាំង និងប្រភេទនេះបានចុះបញ្ជីរួច។'));return;
+    }
     db().bins=old?prior.map(b=>b.id===row.id?row:b):prior.concat(row);
     g.state.touchConfig();
     if(g.state.save()===false){db().bins=prior;return;}
@@ -582,6 +659,14 @@
     }
     if(a==='bin')g.binMap.editZone(id);
     if(a==='bin-detail')openBin(id);
+    if(a==='bin-more'){binFilters.limit+=80;renderLegacyBins();}
+    if(a==='bin-export')binExport();
+    if(a==='bin-import')binImport().catch(e=>g.ui.toast(e.message));
+    if(a==='bin-up'||a==='bin-down'){
+      b.disabled=true;
+      try{if(a==='bin-up')await g.GC.sync.upload('cleaning',{silent:false});else await g.GC.sync.download('cleaning',{silent:false});renderLegacyBins();}
+      catch(e){g.ui.toast(e.message||String(e));}finally{b.disabled=false;}
+    }
     if(a==='bin-remove'&&g.confirm(L('刪除這筆垃圾桶登記？','Delete this dustbin entry?','លុបកំណត់ត្រាធុងសំរាមនេះ?'))){
       const prior=db().bins||[];
       db().bins=prior.map(b=>b.id===id?{...b,_deleted:true,photos:[],updatedAt:new Date().toISOString()}:b);
@@ -595,10 +680,16 @@
     if(e.target.id==='ct-search'){search=e.target.value;const pos=e.target.selectionStart;paint();$('ct-search').focus();$('ct-search').setSelectionRange(pos,pos);}
     if(e.target.id==='ct-link-search')$('ct-link-id').innerHTML=options($('ct-link-id').dataset.selected,e.target.value);
     if(e.target.id==='ct-assign-search')doc.querySelectorAll('#ct-assignment-options .ct-choice').forEach(x=>x.hidden=!x.dataset.search.includes(norm(e.target.value)));
-    if(e.target.id==='ct-register-search')$('clean-bin-legacy').querySelectorAll('[data-search]').forEach(x=>x.hidden=!x.dataset.search.includes(norm(e.target.value)));
+
     if(e.target.id==='ct-bin-search')doc.querySelectorAll('.ct-bin-list [data-search]').forEach(x=>x.hidden=!x.dataset.search.includes(norm(e.target.value)));
   });
-  doc.addEventListener('change',e=>{if(e.target.id==='ct-link-id')e.target.dataset.selected=e.target.value;if(e.target.id==='ct-date' && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){selectedDate=e.target.value;render();}});
+  doc.addEventListener('change',e=>{
+    if(e.target.matches('[data-bin-filter]')||e.target.id==='ct-register-search'){
+      const key=e.target.dataset.binFilter||'q';if(key==='date'&&!e.target.value)return;
+      binFilters[key]=e.target.value;binFilters.limit=80;renderLegacyBins();
+      if(key==='q')$('ct-register-search')?.focus();
+    }
+    if(e.target.id==='ct-link-id')e.target.dataset.selected=e.target.value;if(e.target.id==='ct-date' && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){selectedDate=e.target.value;render();}});
   doc.addEventListener('keydown',e=>{
     if((e.key==='Enter'||e.key===' ')&&e.target.matches('.map-zone[data-ct-action]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}
     const box=$('clean-team-modal');if(!box)return;
