@@ -213,13 +213,13 @@
           const manifest=await read({action:'hr_manifest'}), all=manifest.files||[];
           const remote={emp:[],empdet:[],joinleave:[],jobcode:hrDB.jobcode,basepay:hrDB.basepay,contact:hrDB.contact,edits:JSON.parse(JSON.stringify(hrDB.edits||{}))};
           const wanted=[];
-          for(const rep of ['emp','empdet','joinleave']){
+          for(const rep of ['emp','empdet','joinleave','jobcode']){
             const fs=all.filter(f=>f.rep===rep).sort((a,b)=>text(a.at||a.asof).localeCompare(text(b.at||b.asof)));
-            for(const f of rep==='emp'?fs.slice(-1):fs)wanted.push(f);
+            for(const f of rep==='emp'||rep==='jobcode'?fs.slice(-1):fs)wanted.push(f);
           }
           const editFile=all.find(f=>f.rep==='edits');if(editFile)wanted.push(editFile);
           const downloaded=await Promise.all(wanted.map(f=>remoteBatch(f)));
-          wanted.forEach((f,i)=>{if(f.rep!=='edits')remote[f.rep].push(...unpack(downloaded[i]));});
+          wanted.forEach((f,i)=>{if(f.rep==='jobcode')remote.jobcode=unpack(downloaded[i]);else if(f.rep!=='edits')remote[f.rep].push(...unpack(downloaded[i]));});
           if(editFile){
             for(const r of unpack(downloaded[wanted.indexOf(editFile)])){
               if(!['emp','empdet'].includes(r.ds))continue;
@@ -436,16 +436,31 @@
   function openBin(id) {
     const rows=(db().bins||[]).filter(b=>!b._deleted),index=rows.findIndex(b=>b.id===id),b=rows[index];
     if(!b)return;
-    const p=b.respRef||b.resp,related=rows.filter(x=>x.id!==b.id&&(b.locId?x.locId===b.locId:x.area===b.area));
+    const related=rows.filter(x=>x.id!==b.id&&(b.locId?x.locId===b.locId:x.area===b.area));
+    modal(b.desc||binType(b),binDetail(b)+
+      '<div class="ct-actions">'+
+      (rows[index-1]?'<button class="btn bo" data-ct-action="bin-detail" data-id="'+E(rows[index-1].id)+'">'+L('上一筆','Previous','មុន')+'</button>':'')+
+      (rows[index+1]?'<button class="btn bo" data-ct-action="bin-detail" data-id="'+E(rows[index+1].id)+'">'+L('下一筆','Next','បន្ទាប់')+'</button>':'')+'</div>'+
+      (related.length?'<h3>'+L('同區垃圾桶','Bins in this area','ធុងក្នុងតំបន់នេះ')+'</h3>'+binList(related):'')+
+      '<div id="ct-bin-cont"></div>');
+    const list=$('ct-bin-cont'),scroller=list.closest('.ct-dialog-body');
+    let cursor=index+1;
+    const append=()=>{
+      while(cursor<rows.length&&scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop<350){
+        const next=rows[cursor++];
+        list.insertAdjacentHTML('beforeend','<section class="ct-record-list"><h3>'+E(next.desc||binType(next))+'</h3>'+binDetail(next)+'</section>');
+      }
+    };
+    scroller.addEventListener('scroll',append,{passive:true});append();
+  }
+  function binDetail(b) {
+    const id=b.id,p=b.respRef||b.resp;
     const items=[binArea(b),binType(b),b.qty==null?L('待填數量','Quantity pending','រង់ចាំចំនួន'):b.qty+' '+L('個','bins','ធុង'),b.status,b.size,b.color,b.freq,b.lastClean].filter(Boolean);
-    modal(b.desc||binType(b),'<div class="ct-bin-hero">'+binImage(b)+'</div><p>'+E(items.join(' · '))+'</p>'+(b.note?'<p>'+E(b.note)+'</p>':'')+
+    return '<div class="ct-bin-hero">'+binImage(b)+'</div><p>'+E(items.join(' · '))+'</p>'+(b.note?'<p>'+E(b.note)+'</p>':'')+
       '<div class="ct-actions"><button class="btn bp" data-ct-action="bin-edit" data-id="'+E(id)+'">'+L('編輯','Edit','កែប្រែ')+'</button>'+
       (b.locId?'<button class="btn bo" data-ct-action="location" data-id="'+E(b.locId)+'">'+E(binArea(b))+'</button>':'')+
       (p?'<button class="btn bo" data-ct-action="person" data-ref="'+E(p)+'">'+E(b.resp||display(p))+'</button>':'')+
-      '<button class="btn bo" data-ct-action="bin-remove" data-id="'+E(id)+'">'+L('刪除','Delete','លុប')+'</button>'+
-      (rows[index-1]?'<button class="btn bo" data-ct-action="bin-detail" data-id="'+E(rows[index-1].id)+'">'+L('上一筆','Previous','មុន')+'</button>':'')+
-      (rows[index+1]?'<button class="btn bo" data-ct-action="bin-detail" data-id="'+E(rows[index+1].id)+'">'+L('下一筆','Next','បន្ទាប់')+'</button>':'')+'</div>'+
-      (related.length?'<h3>'+L('同區垃圾桶','Bins in this area','ធុងក្នុងតំបន់នេះ')+'</h3>'+binList(related):''));
+      '<button class="btn bo" data-ct-action="bin-remove" data-id="'+E(id)+'">'+L('刪除','Delete','លុប')+'</button></div>';
   }
   function editBin(id) {
     const b=(db().bins||[]).find(b=>b.id===id&&!b._deleted)||{};
