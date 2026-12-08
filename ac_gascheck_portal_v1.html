@@ -145,7 +145,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.04;
 <!-- Modules -->
 <div class="sec" id="sec-mods">管理模組</div>
 <div class="mod-grid">
-  <a class="mb" href="ac_gascheck_asset_v2.html?v=20261209.1">
+  <a class="mb" href="ac_gascheck_asset_v2.html?v=20261209.2">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#2563EB;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">📦</div><div><div class="mb-zh" id="n-asset">資產管理</div><div class="mb-en" id="s-asset">Asset Management</div></div><div class="mb-arr">↗</div>
   </a>
@@ -620,7 +620,7 @@ async function pullAll() {
 // 一次一個模組；失敗的模組保留勾選，可再按一次重試。
 // ═══════════════════════════════════════════════════════════════
 var SYNC_MODS=[
-  {id:'asset',       n:'asset', ic:'📦', u:'ac_gascheck_asset_v2.html?v=20261209.1'},
+  {id:'asset',       n:'asset', ic:'📦', u:'ac_gascheck_asset_v2.html?v=20261209.2'},
   {id:'dormitory',   n:'dorm',  ic:'🏠', u:'ac_gascheck_dormitory_v2.html?v=20261209.1'},
   {id:'cleaning',    n:'clean', ic:'🧹', u:'ac_gascheck_cleaning_v2.html?v=20261209.1'},
   {id:'keymovement', n:'key',   ic:'🔑', u:'ac_gascheck_keymovement_v2.html?v=20261209.1'},
@@ -826,7 +826,7 @@ function sendTgMenu() {
     esc(t('menu_local'))+': '+cnt+(t('menu_unit')?' '+esc(t('menu_unit')):'')+'\n'+
     '🏭 Vantage River Textiles · SHV';
   var buttons=[
-    [{text:'📦 '+n.asset,  url:BASE_URL+'ac_gascheck_asset_v2.html?v=20261209.1'       },{text:'🏠 '+n.dorm,  url:BASE_URL+'ac_gascheck_dormitory_v2.html?v=20261209.1'}],
+    [{text:'📦 '+n.asset,  url:BASE_URL+'ac_gascheck_asset_v2.html?v=20261209.2'       },{text:'🏠 '+n.dorm,  url:BASE_URL+'ac_gascheck_dormitory_v2.html?v=20261209.1'}],
     [{text:'🧹 '+n.clean,  url:BASE_URL+'ac_gascheck_cleaning_v2.html?v=20261209.1'    },{text:'🔑 '+n.key,   url:BASE_URL+'ac_gascheck_keymovement_v2.html?v=20261209.1'}],
     [{text:'♻️ '+n.ehs,    url:BASE_URL+'ac_gascheck_ehs_v2.html?v=20261209.1'         },{text:'💧 '+n.water, url:BASE_URL+'ac_gascheck_waterdrum_v2.html?v=20261209.1'}],
     [{text:'🌡️ '+n.temp,   url:BASE_URL+'ac_gascheck_temperature_v2.html?v=20261209.1' },{text:'🏠 '+t('title'),url:BASE_URL+'ac_gascheck_portal_v1.html'}],
