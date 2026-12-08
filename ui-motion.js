@@ -16,6 +16,8 @@
   if (window.UIMotion) return;
   var fine = window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+  var scrollIdle=0;window.addEventListener('scroll',function(){window.__gcScrollBusy=true;clearTimeout(scrollIdle);scrollIdle=setTimeout(function(){window.__gcScrollBusy=false;},220);},{passive:true,capture:true});
   var SKIP_PARENTS = '.ptoggle,.tg,.pc-tabs,.gc-period,.seg,.segmented,[role=tablist],.tabs,.tab-bar,#page-tabs,.ptab,table,.sw,.wview-bar,.gcpt';
   var SPOT_GRIDS = ['.mod-grid'];
   var TILT_CARDS = ['.mod-grid > .mb', '.mod-grid > a', 'body > main .grid > a.card', '.grid > a.card'];
@@ -166,7 +168,7 @@
         if (seen.indexOf(h) >= 0 || h.classList.contains('ui-sticky')) return; seen.push(h);
         var cs = getComputedStyle(h);
         if (cs.position !== 'sticky' && cs.position !== 'fixed') return; /* 只處理原本就吸頂的，避免影響版面 */
-        if (h.offsetHeight < 30 || h.offsetHeight > 220) return;
+        if (coarse || h.offsetHeight < 30 || h.offsetHeight > 220) return;
         var dark = darkBehindSelf(h);
         h.classList.add('ui-sticky', dark ? 'ui-dark' : 'ui-light');
         var hdr = getComputedStyle(document.documentElement).getPropertyValue('--gc-hdr').trim();
@@ -189,14 +191,14 @@
       else { s.el.style.paddingTop = ''; s.el.style.paddingBottom = ''; }
     });
     var btn = document.getElementById('ui-top');
-    if (btn) { var show = y > window.innerHeight; if (show && !btn.classList.contains('on')) placeTop(btn); btn.classList.toggle('on', show); }
+    if (btn) { var show = y > window.innerHeight; if (show && !btn.classList.contains('on') && !coarse) placeTop(btn); btn.classList.toggle('on', show); }
   }
 
   /* ---------- 5 回到頂部 ---------- */
   function placeTop(btn) {
     /* 避開右下角原有的浮動按鈕（例如 📥🖼️、💡、匯入鈕） */
     var W = window.innerWidth, H = window.innerHeight, bottom = 24;
-    var all = document.body.querySelectorAll('body *');
+    var all = document.querySelectorAll('#vrtScrollEnds,#vrtReturnDock,#vpBtn,#vmBox,#gv-settings,.floating-btn,.fab,[style*="position:fixed"],[style*="position: fixed"]');
     for (var i = 0; i < all.length; i++) {
       var e = all[i]; if (e === btn || e.offsetWidth === 0) continue;
       var cs = getComputedStyle(e); if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
@@ -221,7 +223,7 @@
 
   /* ---------- 啟動 ---------- */
   function boot() {
-    addCss(); setupTop(); setupSticky(); setupSpots(); setupTilt(); markButtons(); markCards();
+    addCss(); setupTop(); if(!coarse){setupSticky(); setupSpots(); setupTilt(); markButtons(); markCards();}
     try { document.addEventListener('touchstart', function () {}, { passive: true }); } catch (e) {} /* 讓手機的 :active 按下變色生效 */
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', function () { var b = document.getElementById('ui-top'); if (b && b.classList.contains('on')) placeTop(b); }, { passive: true });
@@ -229,7 +231,7 @@
     frameScroll();
     /* 頁面會動態產生按鈕與卡片：稍後與每次 DOM 大變動後補標記（節流） */
     var mt = null;
-    try { new MutationObserver(function () { if (mt) return; mt = setTimeout(function () { mt = null; markButtons(); setupSticky(); setupSpots(); setupTilt(); markCards(); }, 400); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    try { if(!coarse)new MutationObserver(function (rs) { if (mt||!rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1))) return; var run=function(){if(window.__gcScrollBusy){mt=setTimeout(run,250);return;}mt=null;markButtons();setupSticky();setupSpots();setupTilt();markCards();};mt=setTimeout(run,500); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   }
   addCss();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 300); }); else setTimeout(boot, 300);
@@ -295,7 +297,7 @@ function clearNum(x){let a=numbers.get(x);if(a)cancelAnimationFrame(a.raf);numbe
 function count(x){if(numbers.has(x)||x.children.length)return;let f=x.textContent.trim();if(shownNumber.get(x)===f)return;shownNumber.set(x,f);if(!/^-?[\d,]+(?:\.\d+)?%?$/.test(f))return;let v=Number(f.replace(/[,%]/g,''));if(!Number.isFinite(v))return;const dec=(f.split('.')[1]||'').replace('%','').length,a={raf:0};numbers.set(x,a);x.style.setProperty('--gv-ink',getComputedStyle(x).color);x.dataset.gvN=f;x.classList.add('gv-count');let t0=0;function tick(t){if(!active()||!x.isConnected||x.textContent.trim()!==f){clearNum(x);return}if(!t0)t0=t;let q=Math.min(1,(t-t0)/(700/p.speed));x.dataset.gvN=(v*(1-(1-q)**3)).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})+(f.endsWith('%')?'%':'');if(q<1)a.raf=requestAnimationFrame(tick);else clearNum(x)}a.raf=requestAnimationFrame(tick)}
 function chart(x){let c=chartFor(x);if(!c||!c.config?.options)return;try{let o=c.config.options;if(!charts.has(c))charts.set(c,o.animation);let old=charts.get(c);o.animation={...(old&&typeof old==='object'?old:{}),duration:Math.round(750/p.speed),easing:'easeOutQuart'};c.stop?.();c.reset?.();c.update()}catch(_){}}
 function restore(c){try{if(!charts.has(c))return;c.stop?.();c.config.options.animation=charts.get(c);if(c.canvas?.isConnected)c.update('none')}catch(_){}charts.delete(c)}
-function play(x){if(!active()||H.dataset.gvSettled==='1')return;x.classList.add('gv-playing');if(x.tagName==='CANVAS')chart(x);else if(x.matches(NUM))count(x)}
+function play(x){if(!active()||w.__gcScrollBusy||H.dataset.gvSettled==='1')return;x.classList.add('gv-playing');if(x.tagName==='CANVAS')chart(x);else if(x.matches(NUM))count(x)}
 const io=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{for(const e of es)targetVisible.set(e.target,e.isIntersecting);for(const e of es)for(const x of targets.get(e.target)||[]){if(e.isIntersecting){if(visible.has(x))continue;visible.add(x);play(x)}else{if(!visible.delete(x))continue;x.classList.remove('gv-playing');if(numbers.has(x))clearNum(x)}}},{threshold:0}):null;
 const targets=new Map(),targetVisible=new WeakMap(),targetFor=new WeakMap(),shownNumber=new WeakMap();function attachVisual(x){const t=x.matches(BARS)&&x.parentElement?x.parentElement:x;let s=targets.get(t);if(!s){s=new Set();targets.set(t,s);io.observe(t)}s.add(x);targetFor.set(x,t);if(targetVisible.get(t)){visible.add(x);play(x)}}function detachVisual(x){const t=targetFor.get(x),s=targets.get(t);if(!s)return;s.delete(x);targetFor.delete(x);if(!s.size){io?.unobserve(t);targets.delete(t)}}
 function watch(x){if(seen.has(x))return;seen.add(x);if(io)attachVisual(x);else{visible.add(x);play(x)}}
@@ -306,13 +308,16 @@ links.forEach((a,i)=>{const t=i*Math.PI*2/links.length-Math.PI/2,x=cx+145*Math.c
 function settings(){let x=d.getElementById('gv-dialog');if(!x){x=d.createElement('dialog');x.id='gv-dialog';x.className='gv-dialog';d.body.append(x)}const opts=(a,v)=>a.map(([k,n])=>'<option value="'+k+'" '+(String(k)===String(v)?'selected':'')+'>'+n+'</option>').join('');x.innerHTML='<h3>'+B('平台特效','Visual effects','ចលនា')+'</h3><label>'+B('特效','Effects','ចលនា')+'<input id="gv-on" type="checkbox" '+(p.on?'checked':'')+'></label><label>'+B('速度','Speed','ល្បឿន')+'<select id="gv-speed">'+opts([.15,.25,.35,.5,.75,1,1.5,2].map(n=>[n,n+'×']),p.speed)+'</select></label><label>'+B('3D 深度','Depth','ជម្រៅ')+'<select id="gv-depth">'+opts([[0,'0'],[1,'1'],[2,'2'],[3,B('深度','Deep','ជ្រៅ')]],p.depth)+'</select></label><label>'+B('播放模式','Playback','របៀបចាក់')+'<select id="gv-mode">'+opts([['loop',B('循環','Loop','ចាក់ឡើងវិញ')],['ambient',B('微動態','Ambient','ចលនាបន្ត')],['static',B('播完靜止','Static','ឈប់')]],p.mode)+'</select></label><label>'+B('重播間隔（秒）','Replay seconds','វិនាទី')+'<select id="gv-sec">'+opts([5,10,15,20,30,45,60,120].map(n=>[n,n]),p.seconds)+'</select></label><p>'+T('GAS Check 所有分頁共用；不修改檢查或雲端資料。','Shared across GAS Check pages; does not edit inspection or cloud data.','ប្រើរួមគ្រប់ទំព័រ')+'</p><button type="button" id="gv-reset">'+B('恢復預設','Reset','កំណត់ឡើងវិញ')+'</button> <button type="button" id="gv-done">'+B('完成','Done','រួចរាល់')+'</button>';const save=()=>{try{localStorage.setItem(K,JSON.stringify(p))}catch(_){}apply();cycle()};x.querySelectorAll('input,select').forEach(e=>e.onchange=()=>{p={on:x.querySelector('#gv-on').checked,speed:+x.querySelector('#gv-speed').value,depth:+x.querySelector('#gv-depth').value,mode:x.querySelector('#gv-mode').value,seconds:+x.querySelector('#gv-sec').value};save()});x.querySelector('#gv-reset').onclick=()=>{p={...defaults};save();settings()};x.querySelector('#gv-done').onclick=()=>x.close();if(!x.open)x.showModal()}
 function place(){let b=d.getElementById('gv-settings');if(!b){b=d.createElement('button');b.type='button';b.id='gv-settings';b.className='gv-settings';b.dataset.fx='off';b.dataset.vt='off';b.onclick=settings;const grid=d.querySelector('.mod-grid'),head=d.querySelector('header,.header,.hdr,.topbar,.app-header,.head');if(grid)grid.before(b);else if(head)head.append(b);else d.body.prepend(b)}const label='⚙ '+T('特效','FX','ចលនា')+' '+(p.on?p.speed+'×':'OFF');if(b.textContent!==label)b.textContent=label;for(const id of ['vmPanel','vpPanel']){const panel=d.getElementById(id);if(!panel||panel.hidden||panel.querySelector('.gv-footer'))continue;const row=d.createElement('div');row.className='gv-footer';row.innerHTML='<button type="button" data-gv-open>⚙ 特效 / FX</button><button type="button" data-gv-done>完成 / Done</button>';panel.append(row)}}
 d.addEventListener('click',e=>{const b=e.target.closest('[data-gv-open],[data-gv-done]');if(!b||!b.closest('#vmPanel,#vpPanel'))return;e.preventDefault();e.stopImmediatePropagation();b.closest('#vmPanel,#vpPanel').hidden=true;if(b.hasAttribute('data-gv-open'))settings()},true);
-function scan(){for(const x of seen)if(!x.isConnected){detachVisual(x);seen.delete(x);visible.delete(x);if(numbers.has(x))clearNum(x)}for(const c of charts.keys())if(!c.canvas?.isConnected)charts.delete(c);d.querySelectorAll(BARS).forEach(x=>{x.classList.add('gv-bar');x.dataset.vt='off'});d.querySelectorAll('canvas,.gcpt-svg,'+NUM+','+BARS).forEach(x=>{if(x.closest('.gv-dialog,#vmPanel,#vpPanel'))return;let c=x.tagName==='CANVAS'?chartFor(x):null;if(x.tagName==='CANVAS'&&!c)return;let key=c?JSON.stringify([c.id,c.data.labels,c.data.datasets.map(y=>y.data)]):x.matches(NUM)?x.textContent.trim():(x.style.width||'')+'|'+(x.style.height||'');let old=sig.get(x);sig.set(x,key);watch(x);if(old!==undefined&&old!==key&&visible.has(x)&&active()){if(numbers.has(x))clearNum(x);x.classList.remove('gv-playing');void x.offsetWidth;play(x)}});network();place()}
-function cycle(){if(!active())return;H.dataset.gvSettled='0';let xs=[...visible].filter(x=>x.isConnected&&!x.matches('.gv-net')&&!x.matches(NUM));xs.forEach(x=>{x.classList.remove('gv-playing');if(numbers.has(x))clearNum(x)});void H.offsetWidth;xs.forEach(play);if(p.mode==='static'){clearTimeout(settle);settle=setTimeout(()=>{H.dataset.gvSettled='1';for(const c of [...charts.keys()])restore(c)},Math.max(9000,2400/p.speed))}}
-function apply(){H.dataset.gvOn=active()?'1':'0';H.dataset.gvDepth=String(p.depth);H.dataset.gvSettled='0';H.style.setProperty('--gv-time',1/p.speed);clearInterval(timer);clearTimeout(settle);if(!active()){for(const x of seen){x.classList.remove('gv-playing');if(numbers.has(x))clearNum(x)}for(const c of [...charts.keys()])restore(c)}else{for(const x of visible)if(x.matches('.gv-net'))play(x);if(p.mode==='loop')timer=setInterval(cycle,p.seconds*1000)}place()}
-function queue(){if(queued)return;queued=setTimeout(()=>{queued=0;scan()},200)}
+function scan(){if(!active()){place();return;}for(const x of seen)if(!x.isConnected){detachVisual(x);seen.delete(x);visible.delete(x);if(numbers.has(x))clearNum(x)}for(const c of charts.keys())if(!c.canvas?.isConnected)charts.delete(c);d.querySelectorAll(BARS).forEach(x=>{x.classList.add('gv-bar');x.dataset.vt='off'});d.querySelectorAll('canvas,.gcpt-svg,'+NUM+','+BARS).forEach(x=>{if(x.closest('.gv-dialog,#vmPanel,#vpPanel'))return;let c=x.tagName==='CANVAS'?chartFor(x):null;if(x.tagName==='CANVAS'&&!c)return;let key=c?JSON.stringify([c.id,c.data.labels,c.data.datasets.map(y=>y.data)]):x.matches(NUM)?x.textContent.trim():(x.style.width||'')+'|'+(x.style.height||'');let old=sig.get(x);sig.set(x,key);watch(x);if(old!==undefined&&old!==key&&visible.has(x)&&active()){if(numbers.has(x))clearNum(x);x.classList.remove('gv-playing');void x.offsetWidth;play(x)}});network();place()}
+function cycle(){if(!active()||w.__gcScrollBusy)return;H.dataset.gvSettled='0';let xs=[...visible].filter(x=>x.isConnected&&!x.matches('.gv-net')&&!x.matches(NUM));xs.forEach(x=>{x.classList.remove('gv-playing');if(numbers.has(x))clearNum(x)});void H.offsetWidth;xs.forEach(play);if(p.mode==='static'){clearTimeout(settle);settle=setTimeout(()=>{H.dataset.gvSettled='1';for(const c of [...charts.keys()])restore(c)},Math.max(9000,2400/p.speed))}}
+function apply(){H.dataset.gvOn=active()?'1':'0';H.dataset.gvDepth=String(p.depth);H.dataset.gvSettled='0';H.style.setProperty('--gv-time',1/p.speed);clearInterval(timer);clearTimeout(settle);if(!active()){for(const x of seen){x.classList.remove('gv-playing');if(numbers.has(x))clearNum(x)}for(const c of [...charts.keys()])restore(c)}else{for(const x of visible)if(x.matches('.gv-net'))play(x);if(p.mode==='loop')timer=setInterval(()=>{if(!w.__gcScrollBusy)cycle()},p.seconds*1000)}place()}
+function queue(){if(queued)return;const run=()=>{if(w.__gcScrollBusy){queued=setTimeout(run,250);return;}queued=0;scan()};queued=setTimeout(run,300)}
 w.GCVisual={settings,replay:cycle,version:'20261204.1'};function boot(){apply();scan();cycle();new MutationObserver(rs=>{if(rs.some(r=>r.type==='characterData'||r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1||n.nodeType===3)))queue()}).observe(d.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});w.addEventListener('gc:langchange',queue);w.addEventListener('storage',e=>{if(e.key===K){p=load();apply();cycle()}});d.addEventListener('visibilitychange',()=>{apply();if(!d.hidden){scan();cycle()}});rm.addEventListener?.('change',()=>{apply();cycle()});d.addEventListener('click',queue,{passive:true});d.addEventListener('change',queue,{passive:true});w.addEventListener('load',queue);setTimeout(queue,1000)}
 if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 
 /* VRT appearance v14 (Admin OS excluded) */
-(function(){if(!/\/(?:ac-hra-pay|ac-hra-portal|ac-gascheck|ac-gas-sec|ac-ga-exp|ac-audit|vrt-prod|PSJHR)\//i.test(location.pathname)||window.VRTSurface14||document.querySelector('script[src*="vrt-surface-v14.js"]'))return;let x=document.createElement('script');x.src='https://saintdou-weng.github.io/ac-hra-pay/shared/vrt-surface-v14.js?v=20261206.23';x.defer=true;(document.head||document.documentElement).append(x)})();
+(function(){if(!/\/(?:ac-hra-pay|ac-hra-portal|ac-gascheck|ac-gas-sec|ac-ga-exp|ac-audit|vrt-prod|PSJHR)\//i.test(location.pathname)||window.VRTSurface14||document.querySelector('script[src*="vrt-surface-v14.js"]'))return;let x=document.createElement('script');x.src='./gc-surface-lite.js?v=20261209.1';x.defer=true;(document.head||document.documentElement).append(x)})();
+
+/* GASCheck mobile: keep theme colours but remove expensive background compositing. */
+(function(){const d=document,s=d.createElement('style');s.id='gc-scroll-lite';s.textContent=`@media(max-width:820px),(pointer:coarse){html:root body{background-attachment:scroll!important}html:root[data-vrt-scene] body{background-attachment:scroll!important}html:root body :is([data-vrt-surface],.card,.panel,.acard,.topbar,.tabs,.ui-sticky,.loc-rule-card,.loc-rule-chip,.gip-row,button,select,input){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html:root body :is(.acard,.loc-rule-card,.gip-row){box-shadow:0 1px 3px #0002!important}html:root body :is(.loc-rule-chip,.sl,.gip-row,.acard){transition:none!important}html:root body .ui-sticky{transition:none!important}}`;d.head.append(s);})();
