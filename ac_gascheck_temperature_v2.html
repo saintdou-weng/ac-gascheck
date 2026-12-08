@@ -874,7 +874,7 @@ var GCX=(function(){
     });
   }
   /* Telegram 視窗：報告語言預設＝介面語言（中文介面沿用中英雙語）。 */
-  function tgLangValue(){return lang();} /* 摘要語言預設＝介面語言（單一語言）；雙語可在視窗內另選 */
+  function tgLangValue(){return 'km';} /* 摘要語言預設＝介面語言（單一語言）；雙語可在視窗內另選 */
   function hookTelegramLanguage(){
     const apply=()=>{const sel=document.querySelector('.gc-common-modal.open [data-gc-lang]')||document.querySelector('.gc-common-modal [data-gc-lang]');if(!sel)return;const v=tgLangValue();if(sel.value!==v&&Array.from(sel.options).some(o=>o.value===v)){sel.value=v;sel.dispatchEvent(new Event('change',{bubbles:true}));}};
     /* 開啟視窗時不再強制改回預設：使用者選的「中英雙語」會保留（核心已預設＝介面語言）。 */
@@ -3185,6 +3185,7 @@ function markTemperatureTelegramSent(ctx){
       telegramSlotFilter:(r,slot)=>tempTelegramSlotMatch(r,slot),
       telegramSlotsByPeriod:{day:['all']},
       telegramLanguage:true,
+      telegramDefaultLanguage:'km',
       /* 溫濕度沒有真正的核可流程：只提供摘要。 */
       telegramModes:['summary'],
       telegramAutoUpload:true,
