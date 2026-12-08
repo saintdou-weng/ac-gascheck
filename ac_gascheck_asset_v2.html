@@ -295,7 +295,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
 <script src="./gc-import-hub.js?v=20261022a"></script>
 <script src="./ac-report-doc.js?v=20261022a"></script>
 <script src="./gc-report.js?v=20261022a"></script>
-</head>
+<style>@media(max-width:768px){#cgrid .gip-row{content-visibility:auto;contain-intrinsic-size:auto 75px}#cgrid .gip-th{object-fit:cover}}</style></head>
 <body>
 
 <!-- ════ APP（不需登入；核可只由 Paul 在 Telegram 按鈕決定）════ -->
@@ -887,7 +887,7 @@ function render(){
   recomputeCounters();
   const list=getFiltered();
   const el=document.getElementById('cnt');if(el)el.textContent=list.length;
-  updateZone();renderStats();renderTable(list);renderCards(list);
+  updateZone();renderStats();if(matchMedia('(max-width:768px)').matches){const tb=document.getElementById('tbod');if(tb&&tb.childElementCount)tb.replaceChildren();renderCards(list);}else{const cg=document.getElementById('cgrid');if(cg&&cg.childElementCount)cg.replaceChildren();renderTable(list);}
   const fm=document.getElementById('m-form');if(fm&&!fm.classList.contains('hidden')&&!editCode)upCP();
   if(typeof window.renderAssetInlineAnalysis==='function')window.renderAssetInlineAnalysis();
 }
@@ -903,7 +903,7 @@ function renderStats(){
     ['💰',L('資產總值','Total value','តម្លៃសរុប'),'$'+numText(tv,{maximumFractionDigits:0}),'USD','#7c3aed'],
   ].map(([i,l,v,u,c])=>`<div class="sc"><div class="sc-i">${i}</div><div><div class="sc-l">${esc(l)}</div><div class="sc-v" style="color:${c}">${esc(v)}<span style="font-size:10px;font-weight:400;color:var(--tx3);margin-left:3px">${esc(u)}</span></div></div></div>`).join('');
 }
-function pcell(code){const p=shPhCode(code);if(p)return`<img src="${esc(photoSrc(p))}" class="pcell" alt="" onclick="lightbox(shPhCode('${esc(code)}'))">`;return`<div class="pcell-e">📷</div>`}
+function pcell(code){const p=shPhCode(code);if(p)return`<img loading="lazy" decoding="async" src="${esc(photoSrc(p))}" class="pcell" alt="" onclick="lightbox(shPhCode('${esc(code)}'))">`;return`<div class="pcell-e">📷</div>`}
 function rowActions(a,compact){
   const c=esc(a.code);
   return `<button class="bx bx-v" onclick="openDetail('${c}')">${esc(L('詳情','Detail','លម្អិត'))}</button>`+
@@ -1994,10 +1994,22 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
   /* 「詳情」與快速狀態都改開物品頁（原本的詳細視窗 m-det 留著不用） */
   window.openDetail=function(code){viewCode=code;if(ip.isOpen()&&ip.currentId()===String(code)){ip.refresh();return;}ip.open(code);};
   /* 手機：卡片清單改成一筆一行（cgrid 原本就只在手機顯示） */
+  let cardObserver=null,cardToken=0,cardShown=48,cardSig='';
   window.renderCards=function(list){
     const el=document.getElementById('cgrid');if(!el)return;
-    el.innerHTML=ip.listHtml(list);ip.bindList(el);
+    if(cardObserver)cardObserver.disconnect();
+    const token=++cardToken,sig=list.map(a=>a.code).join('|');
+    if(sig!==cardSig){cardShown=48;cardSig=sig;}
+    if(!list.length){el.innerHTML=ip.listHtml([]);return;}
+    el.innerHTML=ip.listHtml(list.slice(0,cardShown));ip.bindList(el);
+    const root=el.querySelector('.gip-list');if(!root)return;
+    const next=document.createElement('button');next.type='button';next.className='btn';next.style.cssText='display:block;width:100%;min-height:44px;margin:8px 0';el.append(next);
+    let busy=false;
+    const load=()=>{if(busy||token!==cardToken||!el.isConnected||cardShown>=list.length)return;busy=true;const start=cardShown,end=Math.min(list.length,start+48);root.insertAdjacentHTML('beforeend',list.slice(start,end).map(ip.rowHtml).join(''));cardShown=end;busy=false;update();};
+    const update=()=>{next.textContent=L3('繼續載入','Load more','អានបន្ថែម')+' · '+Math.min(cardShown,list.length)+' / '+list.length;next.hidden=cardShown>=list.length;if(next.hidden&&cardObserver)cardObserver.disconnect();};
+    next.onclick=load;update();if(!next.hidden&&typeof IntersectionObserver==='function'){cardObserver=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))load();},{rootMargin:'300px'});cardObserver.observe(next);}
   };
+  const mq=matchMedia('(max-width:768px)');mq.addEventListener?.('change',()=>render());
   /* 電腦表格：點一列（不是按鈕／照片）也開物品頁 */
   const tb=document.getElementById('tbod');
   if(tb&&!tb.__ip){tb.__ip=1;tb.addEventListener('click',e=>{if(e.target.closest('button,a,input,img,select,label'))return;const tr=e.target.closest('tr');const c=tr&&tr.querySelector('.tc');if(c&&c.textContent.trim())ip.open(c.textContent.trim());});tb.style.cursor='pointer';}
@@ -2020,10 +2032,14 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
 <script>
 (function(){
  const beforeName='plastic chair',afterName='office chair',norm=v=>String(v||'').trim().toLowerCase();
+ const isRestored=x=>!!x&&norm(x.name)===beforeName&&x.zone==='expat';
+ const isOffice=x=>!!x&&norm(x.name)===afterName&&x.zone==='factory';
+ async function read028Cloud(){const unwrap=j=>j&&j.data!==undefined?j.data:j;const m=unwrap(await GC.cloud.get({action:'smartManifest',tool:'asset'}));if(!m?.exists||!m.hashes)throw Error('Cloud manifest unavailable / 雲端清冊未就緒');const keys=Object.keys(m.hashes),found=[];let next=0;async function worker(){while(next<keys.length){const k=keys[next++],b=unwrap(await GC.cloud.get({action:'smartBucket',tool:'asset',bucket:k}));if(!Array.isArray(b?.records))throw Error('Cloud bucket incomplete');for(const r of b.records)if(['AHA028','AOA028'].includes(String(r.code||r.id).toUpperCase()))found.push(r);}}await Promise.all([worker(),worker(),worker()]);return found.filter(x=>!GC.smartSync.isDeleted(x));}
+ function verified028(rows){const a=rows.filter(x=>String(x.code||x.id)==='AHA028'),o=rows.filter(x=>String(x.code||x.id)==='AOA028');return a.length===1&&o.length===1&&isRestored(a[0])&&isOffice(o[0])&&!!assetPhotoValue(o[0].photos)&&(!assetPhotoValue(a[0].photos)||assetPhotoValue(a[0].photos)!==assetPhotoValue(o[0].photos));}
  function original(x){const h=(x.history||[]).slice().reverse().find(y=>y.type==='edit'&&norm(y.before?.name)===beforeName&&norm(y.after?.name)===afterName&&y.before?.zone==='expat');return h&&h.before;}
  function plan028(rows,pics,dead,stamp,actor){
    const bad=rows.find(x=>x.code==='AHA028'),existing=rows.find(x=>x.code==='AOA028'),prior=bad&&original(bad);
-   if(bad&&norm(bad.name)===beforeName&&existing&&norm(existing.name)===afterName)return {done:true};
+   if(isRestored(bad)&&isOffice(existing))return {done:true};
    if(!bad||!prior||norm(bad.name)!==afterName||bad.zone!=='factory'||existing||(dead||[]).some(x=>String(x.code||x.id)==='AOA028'))throw Error('Records changed or target exists; manual review required / 清冊已有變更，請人工核對');
    const src=pics.AHA028||assetPhotoValue(bad.photos);
    if(!src)throw Error('Misassigned photo unavailable / 錯配照片不存在');
@@ -2041,23 +2057,23 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
      if(!window.GC||!GC.sync||!GC.sync.download||!GC.sync.upload)throw Error('Cloud sync is not available / 雲端未就緒');
      if(GC.sync.hasPending&&GC.sync.hasPending('asset'))throw Error('Pending changes: sync first / 請先完成原有同步');
      const down=await GC.sync.download('asset',{silent:true});
-     if(!down||down.ok===false||down.unmounted||down.busy||down.error)throw Error('Cloud read incomplete / 雲端讀取未完成');
+     if(!down||down.ok===false||down.empty||down.unmounted||down.busy||down.error)throw Error('Cloud read incomplete / 雲端讀取未完成');
      const bad=assets.find(x=>x.code==='AHA028');if(bad&&assetOpenRequests(bad).length)throw Error('Pending asset approval / 尚有核可案件');
      if(assets.some(x=>x.code!=='AHA028'&&x.photoRef==='AHA028'))throw Error('Shared photo references require review / 其他資產正在共用此照，請先核對');
      const actor=storedActor()||'Paul',stamp=_localTS(),p=plan028(assets,photos,ASSET_V29.tombstones(),stamp,actor);
-     if(p.done){toast('AOA028 / AHA028 already corrected','ok');if(b)b.textContent='✅ AOA028 / AHA028';return;}
+     if(p.done){const remote=await read028Cloud();if(!verified028(remote))throw Error('Local records corrected but cloud not verified / 本機已改，雲端未確認');toast('AOA028 / AHA028 cloud verified','ok');if(b)b.textContent='✅ AOA028 / AHA028';return;}
      if(!confirm(L('確認：恢復 AHA028 宿舍淺綠塑膠椅（原 303、原登記人不變）；建立 AOA028 黑色辦公椅並移入錯放照片？新辦公椅位置與購入日留空待補。','Restore original AHA028 plastic chair and create AOA028 office chair with the misplaced photo? Leave unverified location and purchase date blank.','បញ្ជាក់ការកែទ្រព្យទាំងពីរ?')))return;
      assets=p.rows;photos=p.photos;recomputeCounters();saveLocal();render();
      const up=await GC.sync.upload('asset',{silent:true,reason:'asset_code_photo_correction'});
-     if(!up||up.ok===false||up.unmounted||up.busy||up.error)throw Error('Saved locally; cloud sync pending / 已本機儲存，雲端尚待同步');
+     if(!up||up.ok===false||up.unmounted||up.busy||up.error||up.queued)throw Error('Saved locally; cloud sync pending / 已本機儲存，雲端尚待同步');
      const read=await GC.sync.download('asset',{silent:true});
      if(!read||read.ok===false||read.unmounted||read.busy||read.error)throw Error('Cloud read-back pending / 尚未完成雲端回讀');
-     if(norm(assets.find(x=>x.code==='AHA028')?.name)!==beforeName||norm(assets.find(x=>x.code==='AOA028')?.name)!==afterName||!photos.AOA028||photos.AHA028)throw Error('Read-back mismatch / 回讀不一致');
+     const remote=await read028Cloud();if(!verified028(remote))throw Error('Cloud read-back mismatch / 雲端回讀不一致');
      toast('✅ AOA028 / AHA028 corrected','ok');if(b)b.textContent='✅ AOA028 / AHA028';
    }catch(e){toast('⚠ '+e.message,'err');}finally{if(b)b.disabled=false;}
  };
  if(new URLSearchParams(location.search).get('repair')==='028'){
-   const b=document.createElement('button');b.id='asset-repair-028';b.type='button';b.className='btn-imp';b.textContent='🔧 '+L('更正 AHA028 / AOA028','Correct AHA028 / AOA028','កែ AHA028 / AOA028');b.style.cssText='display:block;margin:8px auto;max-width:95%;padding:10px';b.onclick=window.assetRepair028;
+   const b=document.createElement('button');b.id='asset-repair-028';b.type='button';b.className='btn-imp';b.textContent='🔧 '+L('更正並核對雲端 AHA028 / AOA028','Correct and verify cloud AHA028 / AOA028','កែ និងផ្ទៀងផ្ទាត់ AHA028 / AOA028');b.style.cssText='display:block;margin:8px auto;max-width:95%;padding:10px';b.onclick=window.assetRepair028;
    const anchor=document.querySelector('[onclick="assetSmartPhotos()"]');if(anchor)anchor.insertAdjacentElement('afterend',b);else document.body.prepend(b);
  }
 })();</script>
