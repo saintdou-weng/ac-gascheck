@@ -894,14 +894,14 @@ function render(){
   recomputeCounters();
   const list=getFiltered();
   const status=document.getElementById('asset-load-status');if(status){status.hidden=assetReady&&!assetPreview;status.textContent=assetPreview?L('顯示上次快取，背景讀取正式資料…','Showing cached view; loading records…','បង្ហាញទិន្នន័យចាស់ កំពុងអានទិន្នន័យ') : L('正在讀取本機清冊…','Loading local register…','កំពុងអានបញ្ជីទ្រព្យ');}
-  if(!assetReady&&!assetPreview){document.querySelectorAll('.zcnt').forEach(e=>e.textContent='…');return;}
+  if(!assetReady&&!assetPreview){document.querySelectorAll('.zcnt').forEach(e=>e.textContent='…');const count=document.getElementById('cnt');if(count)count.textContent='…';return;}
   const el=document.getElementById('cnt');if(el)el.textContent=list.length;
   updateZone();renderStats();if(matchMedia('(max-width:768px)').matches){const tb=document.getElementById('tbod');if(tb&&tb.childElementCount)tb.replaceChildren();renderCards(list);}else{const cg=document.getElementById('cgrid');if(cg&&cg.childElementCount)cg.replaceChildren();renderTable(list);}
   const fm=document.getElementById('m-form');if(fm&&!fm.classList.contains('hidden')&&!editCode)upCP();
   if(typeof window.renderAssetInlineAnalysis==='function')window.renderAssetInlineAnalysis();
   cacheAssetView();
 }
-function assetFilterBy(label,fn){if(!assetGuardReady())return;assetViewFilter=fn;const n=document.getElementById('asset-filter-notice');n.hidden=false;n.innerHTML='<b>'+esc(label)+'</b> <button type="button" onclick="assetClearFilter()">✕ '+esc(L('清除篩選','Clear filter','លុបតម្រង'))+'</button>';render();(document.getElementById(matchMedia('(max-width:768px)').matches?'cgrid':'tbod'))?.scrollIntoView({block:'start',behavior:'instant'});}
+function assetFilterBy(label,fn){if(!assetGuardReady())return;setZone('');for(const id of ['q','f-cat','f-code','f-st']){const el=document.getElementById(id);if(el)el.value='';}assetViewFilter=fn;const n=document.getElementById('asset-filter-notice');n.hidden=false;n.innerHTML='<b>'+esc(label)+'</b> <button type="button" onclick="assetClearFilter()">✕ '+esc(L('清除篩選','Clear filter','លុបតម្រង'))+'</button>';render();(document.getElementById(matchMedia('(max-width:768px)').matches?'cgrid':'tbod'))?.scrollIntoView({block:'start',behavior:'instant'});}
 function assetClearFilter(){assetViewFilter=null;document.getElementById('asset-filter-notice').hidden=true;render();}
 function renderStats(){
   const box=document.getElementById('stats-bar');if(!box)return;
@@ -1057,7 +1057,7 @@ function openEdit(code){if(!assetGuardReady())return;
   refreshFormTexts();upCP();openM('m-form');
 }
 function assetSnapshot(a){return{zone:a.zone||'',name:a.name||'',category:catCode(a.category)||'',status:a.status||'',brand:a.brand||'',model:a.model||'',color:a.color||'',size:a.size||'',qty:+a.qty||0,unit:a.unit||'',unitPrice:+a.unitPrice||0,location:a.location||'',user:a.user||'',purchaseDate:a.purchaseDate||'',remark:a.remark||'',department:a.department||'',specification:a.specification||'',year:a.year||''};}
-function saveAsset(){return guardRun('saveAsset','btn-save-asset',_saveAsset);}
+function saveAsset(){if(!assetGuardReady())return;return guardRun('saveAsset','btn-save-asset',_saveAsset);}
 async function _saveAsset(){
   const nm=document.getElementById('f-nm').value.trim();
   if(!nm)return flagField('f-nm',L('請填寫品名','Please enter the name','សូមបញ្ចូលឈ្មោះ'));
@@ -1145,8 +1145,8 @@ async function assetManagePhotos(code){
     compress:f=>(typeof GC!=='undefined'&&GC.photo&&GC.photo.compress)?GC.photo.compress(f,1024,0.7):VRTPhotoStd.compress(f,1024,0.8),
     onChange:()=>{assetPhotoBack(a,it);saveLocal();render();saveToGAS();},onImport:assetSmartPhotos});
 }
-async function assetSmartPhotos(initial){try{await assetLoad('./vrt-photo-std-v1.js?v=20261207.2');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-object-photo-v1.js?v=20261207.3');const cat=new URLSearchParams(location.search).get('cat');await VRTObjectPhoto.open({L,title:L('資產智慧拍照','Smart asset photos','ថតរូបទ្រព្យ'),items:()=>assets,keyOf:x=>x.code,labelOf:x=>x.name,initial,strictAssetCodes:true,maxW:1024,apply:(x,d,role,note)=>{const it=assetPhotoItem(x);it.photoRoles=x.photoRoles||{};it.photoNotes=x.photoNotes||{};const p=VRTObjectPhoto.plan(it,d,role,note,1);if(p.changed){assetPhotoBack(x,p.item);x.photoRoles=p.item.photoRoles;x.photoNotes=p.item.photoNotes;}return p.changed;},done:async(n,processed)=>{if(processed){saveLocal();const stored=JSON.parse(localStorage.getItem('vrt_a7')||'[]'),ph=JSON.parse(localStorage.getItem('vrt_photos')||'{}');if(assets.some(x=>x.photoRoles&&Object.keys(x.photoRoles).length&&(!stored.some(y=>y.code===x.code&&y.updatedAt===x.updatedAt)||ph[x.code]!==photos[x.code])))throw Error('Local photo read-back failed / 本機照片回讀失敗');render();await saveToGAS();}},openItem:openDetail,create:(code,src)=>{openAdd();if(cat&&CATS.includes(cat))document.getElementById('f-c2').value=cat;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;if(code)document.getElementById('f-ct').value=code.slice(0,3);formPhoto=src;showPup(src);}});}catch(e){toast('⚠ '+e.message,'err');}}
-async function assetImportPhotos(){
+async function assetSmartPhotos(initial){if(!assetGuardReady())return;try{await assetLoad('./vrt-photo-std-v1.js?v=20261207.2');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-object-photo-v1.js?v=20261207.3');const cat=new URLSearchParams(location.search).get('cat');await VRTObjectPhoto.open({L,title:L('資產智慧拍照','Smart asset photos','ថតរូបទ្រព្យ'),items:()=>assets,keyOf:x=>x.code,labelOf:x=>x.name,initial,strictAssetCodes:true,maxW:1024,apply:(x,d,role,note)=>{const it=assetPhotoItem(x);it.photoRoles=x.photoRoles||{};it.photoNotes=x.photoNotes||{};const p=VRTObjectPhoto.plan(it,d,role,note,1);if(p.changed){assetPhotoBack(x,p.item);x.photoRoles=p.item.photoRoles;x.photoNotes=p.item.photoNotes;}return p.changed;},done:async(n,processed)=>{if(processed){saveLocal();const stored=JSON.parse(localStorage.getItem('vrt_a7')||'[]'),ph=JSON.parse(localStorage.getItem('vrt_photos')||'{}');if(assets.some(x=>x.photoRoles&&Object.keys(x.photoRoles).length&&(!stored.some(y=>y.code===x.code&&y.updatedAt===x.updatedAt)||ph[x.code]!==photos[x.code])))throw Error('Local photo read-back failed / 本機照片回讀失敗');render();await saveToGAS();}},openItem:openDetail,create:(code,src)=>{openAdd();if(cat&&CATS.includes(cat))document.getElementById('f-c2').value=cat;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;if(code)document.getElementById('f-ct').value=code.slice(0,3);formPhoto=src;showPup(src);}});}catch(e){toast('⚠ '+e.message,'err');}}
+async function assetImportPhotos(){if(!assetGuardReady())return;
   try{await assetLoad('./vrt-photo-std-v1.js?v=20261207.2');await assetLoad('./vrt-photo-import-v1.js?v=20261129a');await assetLoad('./vrt-photo-chart-v1.js?v=20261129a');}catch(e){return toast('⚠ '+L('照片元件載入失敗','Photo tool failed to load','មិនអាចផ្ទុក'),'err');}
   VRTPhotoChart.open({L:L,title:L('資產照片匯入','Asset photo import','នាំចូលរូបទ្រព្យ'),items:()=>assets,keyOf:a=>a.code,labelOf:a=>a.name||'',maxW:1024,
     apply:(a,d,x)=>{const it=assetPhotoItem(a);const ok=VRTPhotoStd.add(it,d,{max:1,stage:x&&x.stage,old:x&&x.old});if(ok)assetPhotoBack(a,it);return ok;},
@@ -1157,7 +1157,7 @@ async function assetExportPhotos(){
   const list=assets.filter(a=>photos[a.code]||(a.photoHist||[]).length).map(a=>({code:a.code,item:assetPhotoItem(a)}));
   const r=await VRTPhotoStd.exportZip(list,'Asset_photos_'+_localTS().slice(0,10));toast(r.n?'✅ '+L('已匯出 '+r.n+' 張照片','Exported '+r.n+' photos','បាននាំចេញ '+r.n):'⚠ '+L('沒有照片','No photos','គ្មានរូប'),r.n?'ok':'warn');
 }
-async function quickSt(code,k){
+async function quickSt(code,k){if(!assetGuardReady())return;
   const by=storedActor()||'—';
   assets=assets.map(a=>{if(a.code!==code)return a;const now=_localTS();return{...a,status:k,updatedAt:now,lastEditedBy:by,history:[...(a.history||[]),{type:'edit',date:now,actor:by,statusTo:k,before:{status:a.status},after:{status:k}}]}});
   render();openDetail(code);toast('→ '+stLabel(k),'ok');await saveToGAS();
@@ -1187,7 +1187,7 @@ function refreshReqTexts(){
   Object.keys(keep).forEach(id=>{const el=document.getElementById(id);if(el)el.value=keep[id];});
   const dt=document.getElementById('req-dt');if(dt&&!dt.value)dt.value=today();
 }
-function openReq(type,code){
+function openReq(type,code){if(!assetGuardReady())return;
   const a=assets.find(x=>x.code===code);if(!a)return;
   reqType=type;viewCode=code;
   document.getElementById('req-fields').innerHTML='';
@@ -1366,7 +1366,7 @@ async function shareLabels(){
 // EXCEL IMPORT（解析在下方智慧匯入區塊：cellDates:false, raw:true）
 // ════════════════════════════════
 let importData=[];
-function openImport(){
+function openImport(){if(!assetGuardReady())return;
   importData=[];
   document.getElementById('imp-preview').classList.add('hidden');
   document.getElementById('btn-do-import').disabled=true;
@@ -1443,7 +1443,7 @@ function exportExcel(){
 // ════════════════════════════════
 // CLEAR ALL DATA（需輸入 CLEAR；留墓碑同步雲端）
 // ════════════════════════════════
-async function clearAllData(){
+async function clearAllData(){if(!assetGuardReady())return;
   if(!assets.length){toast(L('沒有資料','No data','គ្មានទិន្នន័យ'),'info');return}
   const typed=prompt(L(`⚠️ 確定清除全部 ${assets.length} 筆資產？雲端也會刪除，無法復原。\n建議先按「📤 匯出」備份。\n\n請輸入 CLEAR 確認：`,`⚠️ Delete all ${assets.length} assets? They will also be deleted from the cloud and cannot be undone.\nExport a backup first.\n\nType CLEAR to confirm:`,`⚠️ លុបទ្រព្យទាំង ${assets.length}? វានឹងលុបពី Cloud ផងដែរ ហើយមិនអាចស្ដារវិញបានទេ។\nសូមនាំចេញជាបម្រុងទុកជាមុន។\n\nវាយ CLEAR ដើម្បីបញ្ជាក់៖`));
   if(typed!=='CLEAR'){toast(L('已取消','Cancelled','បានបោះបង់'),'info');return}
@@ -1491,7 +1491,7 @@ function upCPIfOpen(){const fm=document.getElementById('m-form');if(fm&&!fm.clas
 // BOOT（無登入：直接進入資產清單）
 // ════════════════════════════════
 function bootAsset(){
-  loadLocal();assetReady=true;assetPreview=false;rebuildSelects();applyStatic();setZone(curZone);updateUHdr();setLang(lang);
+  const hasLocal=localStorage.getItem('vrt_a7')!==null;loadLocal();assetReady=hasLocal;assetPreview=false;rebuildSelects();applyStatic();setZone(curZone);updateUHdr();setLang(lang);
 }
 function assetGuardReady(){if(assetReady)return true;toast(L('正式資料載入後才可修改','Wait for actual records before editing','រង់ចាំទិន្នន័យពិតមុនកែប្រែ'),'err');return false;}
 rebuildSelects();applyStatic();assetViewCache();render();
@@ -1657,7 +1657,7 @@ if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(b
   window.setAssetAnalysisRef=function(value){assetAnalysisRef=assetCanonicalRef(value,assetAnalysisPeriod)||today();syncAssetPeriodInputs();renderAssetInlineAnalysis();renderAssetAnalysis();};
   window.shiftAssetAnalysisRef=function(delta){const d=new Date((assetAnalysisRef||today())+'T00:00:00');if(assetAnalysisPeriod==='year')d.setFullYear(d.getFullYear()+delta);else if(assetAnalysisPeriod==='month')d.setMonth(d.getMonth()+delta);else d.setDate(d.getDate()+delta*(assetAnalysisPeriod==='week'?7:1));assetAnalysisRef=_localYMD(d);syncAssetPeriodInputs();renderAssetInlineAnalysis();renderAssetAnalysis();};
   window.renderAssetInlineAnalysis=function(){const box=document.getElementById('asset-inline-metrics');if(!box||!assetReady&&!assetPreview)return;const x=analysisMetrics();box.innerHTML='<span>📦 <b>'+assets.length+'</b> '+esc(L3('有效資產','active assets','ទ្រព្យសកម្ម'))+'</span><span>🔄 <b>'+x.codes.size+'</b> '+esc(L3('有異動','changed','បានផ្លាស់ប្ដូរ'))+'</span><span title="'+esc(L3('新增','Added','បានបន្ថែម'))+'">＋ <b>'+x.added+'</b></span><span title="'+esc(L3('刪除','Deleted','បានលុប'))+'">🗑 <b>'+x.removed+'</b></span><span title="'+esc(L3('有照片','With photo','មានរូបថត'))+'">📷 <b>'+x.photosCount+'</b></span>';const labels=[L3('全部資產','All assets','ទ្រព្យទាំងអស់'),L3('有異動','Changed','បានផ្លាស់ប្ដូរ'),L3('新增','Added','បានបន្ថែម'),L3('刪除紀錄','Deleted records','កំណត់ត្រាលុប'),L3('有照片','With photo','មានរូបថត')];const added=new Set(x.events.filter(h=>h.type==='created').map(h=>h.code));box.querySelectorAll('span').forEach((b,i)=>{b.tabIndex=0;b.setAttribute('role','button');b.onclick=()=>{if(!assetGuardReady())return;if(i===3){openAssetAnalysis();const body=document.getElementById('asset-analysis-body');const ds=tombstones().filter(h=>inPeriod(String(h.deletedAt||h.updatedAt||'').slice(0,10),assetAnalysisPeriod,analysisRef()));body.innerHTML='<h3>'+esc(labels[i])+'</h3>'+ds.map(h=>'<p>'+esc(h.code||h.id)+' · '+esc(h.name||'')+' · '+esc(String(h.deletedAt||h.updatedAt||'').slice(0,10))+'</p>').join('');return;}assetFilterBy(labels[i],a=>i===0||i===1&&x.codes.has(a.code)||i===2&&added.has(a.code)||i===4&&!!shPh(a));};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click();}};});renderLinkedAssetChart(x);};
-  function renderLinkedAssetChart(x){const box=document.getElementById('asset-linked-chart');if(!box)return;const groups=new Map();assets.forEach(a=>{const c=catCode(a.category)||'other';groups.set(c,(groups.get(c)||0)+1);});const arr=[...groups].sort((a,b)=>b[1]-a[1]),max=Math.max(1,...arr.map(v=>v[1]));box.innerHTML='<details open><summary>📊 '+esc(L3('資產類別分布','Assets by category','ទ្រព្យតាមប្រភេទ'))+'</summary>'+arr.map(([k,n])=>'<button type="button" class="asset-linked-bar" data-cat="'+esc(k)+'"><span>'+esc(catLabel(k))+'</span><i style="width:'+(100*n/max)+'%"></i><b>'+n+'</b></button>').join('')+'</details>';box.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>assetFilterBy(catLabel(b.dataset.cat),a=>(catCode(a.category)||'other')===b.dataset.cat));}
+  function renderLinkedAssetChart(x){const box=document.getElementById('asset-linked-chart');if(!box)return;const groups=new Map();assets.forEach(a=>{const c=catCode(a.category)||'other';groups.set(c,(groups.get(c)||0)+1);});const arr=[...groups].sort((a,b)=>b[1]-a[1]),max=Math.max(1,...arr.map(v=>v[1]));box.innerHTML='<details open><summary>📊 '+esc(L3('資產類別分布','Assets by category','ទ្រព្យតាមប្រភេទ'))+'</summary>'+arr.map(([k,n])=>'<button type="button" class="asset-linked-bar" data-cat="'+esc(k)+'"><span>'+esc(catLabel(k))+'</span><i style="width:'+(100*n/max)+'%"></i><b>'+n+'</b></button>').join('')+'</details>';box.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>assetFilterBy(catLabel(b.dataset.cat),a=>(catCode(a.category)||'other')===b.dataset.cat));const days=new Map();for(const h of x.events.filter(h=>h.type==='created')){const k=assetAnalysisPeriod==='year'?h.date.slice(0,7):h.date;const v=days.get(k)||new Set();v.add(h.code);days.set(k,v);}const items=[...days].sort((a,b)=>a[0].localeCompare(b[0])),peak=Math.max(1,...items.map(z=>z[1].size));const d=document.createElement('details');d.open=true;d.innerHTML='<summary>📈 '+esc(L3('所選期間新增資產','New assets in selected period','ទ្រព្យថ្មីក្នុងរយៈពេល'))+'</summary>'+items.map(([k,v])=>'<button class="asset-linked-bar" type="button" data-add-date="'+esc(k)+'"><span>'+esc(k)+'</span><i style="width:'+(100*v.size/peak)+'%;background:#387cc4"></i><b>'+v.size+'</b></button>').join('')+(!items.length?'<p>'+esc(L3('沒有新增紀錄','No additions','គ្មានការបន្ថែម'))+'</p>':'');box.prepend(d);d.querySelectorAll('[data-add-date]').forEach(b=>b.onclick=()=>assetFilterBy(b.dataset.addDate, a=>days.get(b.dataset.addDate)?.has(a.code)));}
   window.renderAssetAnalysis=function(){const body=document.getElementById('asset-analysis-body');if(!body)return;const x=analysisMetrics(),events=x.events,qty=assets.reduce((a,v)=>a+(+v.qty||0),0),value=assets.reduce((a,v)=>a+(+v.qty||0)*(+v.unitPrice||0),0),actors=[...new Set(events.map(h=>h.actor||'').filter(Boolean))];const sc=(l,v)=>'<div class="sc"><div><div class="sc-l">'+esc(l)+'</div><div class="sc-v">'+esc(v)+'</div></div></div>';body.innerHTML='<div class="stats">'+sc(L3('異動次數','Events','ព្រឹត្តិការណ៍'),events.length)+sc(L3('目前數量','Current qty','បរិមាណបច្ចុប្បន្ន'),qty)+sc(L3('目前總值','Current value','តម្លៃបច្ចុប្បន្ន'),'$'+value.toLocaleString('en-US'))+sc(L3('操作人數','People','អ្នកធ្វើ'),actors.length)+'</div><div style="overflow:auto;margin-top:14px"><table class="tbl"><thead><tr>'+[L3('日期','Date','កាលបរិច្ឆេទ'),L3('類型','Type','ប្រភេទ'),L3('編號','Code','លេខកូដ'),L3('資產','Asset','ទ្រព្យ'),L3('操作人','By','ដោយ'),L3('說明','Detail','លម្អិត')].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+events.sort((a,b)=>b.date.localeCompare(a.date)).map(h=>'<tr><td>'+esc(h.date)+'</td><td>'+esc(typeof histTypeLabel==='function'?histTypeLabel(h.type):h.type)+'</td><td>'+esc(h.code)+'</td><td>'+esc(h.name)+'</td><td>'+esc(h.actor||'—')+'</td><td>'+esc(typeof describeHistory==='function'?describeHistory(h):(h.desc||''))+'</td></tr>').join('')+'</tbody></table></div>';};
   window.openAssetAnalysis=function(){syncAssetPeriodInputs();renderAssetAnalysis();openM('m-asset-analysis');};
 
@@ -2066,8 +2066,8 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
    return {rows:rows.map(x=>x===bad?restored:x).concat(newAsset),photos:ph};
  }
  window.assetRepair028Plan=plan028;
- window.assetRepair028=async function(){
-   const b=document.getElementById('asset-repair-028');if(b)b.disabled=true;
+ window.assetRepair028=async function(auto=false){
+   const b=document.getElementById('asset-repair-028');if(b?.disabled)return;if(b)b.disabled=true;
    try{
      if(!window.GC||!GC.sync||!GC.sync.download||!GC.sync.upload)throw Error('Cloud sync is not available / 雲端未就緒');
      if(GC.sync.hasPending&&GC.sync.hasPending('asset'))throw Error('Pending changes: sync first / 請先完成原有同步');
@@ -2075,22 +2075,30 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
      if(!down||down.ok===false||down.empty||down.unmounted||down.busy||down.error)throw Error('Cloud read incomplete / 雲端讀取未完成');
      const bad=assets.find(x=>x.code==='AHA028');if(bad&&assetOpenRequests(bad).length)throw Error('Pending asset approval / 尚有核可案件');
      if(assets.some(x=>x.code!=='AHA028'&&x.photoRef==='AHA028'))throw Error('Shared photo references require review / 其他資產正在共用此照，請先核對');
-     const actor=storedActor()||'Paul',stamp=_localTS(),p=plan028(assets,photos,ASSET_V29.tombstones(),stamp,actor);
-     if(p.done){const remote=await read028Cloud();if(!verified028(remote))throw Error('Local records corrected but cloud not verified / 本機已改，雲端未確認');toast('AOA028 / AHA028 cloud verified','ok');if(b)b.textContent='✅ AOA028 / AHA028';return;}
-     if(!confirm(L('確認：恢復 AHA028 宿舍淺綠塑膠椅（原 303、原登記人不變）；建立 AOA028 黑色辦公椅並移入錯放照片？新辦公椅位置與購入日留空待補。','Restore original AHA028 plastic chair and create AOA028 office chair with the misplaced photo? Leave unverified location and purchase date blank.','បញ្ជាក់ការកែទ្រព្យទាំងពីរ?')))return;
-     assets=p.rows;photos=p.photos;recomputeCounters();saveLocal();render();
+     const actor=storedActor();if(!actor)throw Error('Recorder is required / 請先設定記錄人');const stamp=_localTS(),p=plan028(assets,photos,ASSET_V29.tombstones(),stamp,actor);
+     const cloudBefore=await read028Cloud();
+     if(!p.done){const source=cloudBefore.filter(r=>String(r.code||r.id)==='AHA028');if(source.length!==1||cloudBefore.some(r=>String(r.code||r.id)==='AOA028')||!isOffice(source[0])||!original(source[0])||source[0].updatedAt!==bad.updatedAt)throw Error('Cloud/local conflict or missing original history / 雲端資料有差異，暫不修改');}
+     if(p.done){const remote=cloudBefore;if(!verified028(remote))throw Error('Local records corrected but cloud not verified / 本機已改，雲端未確認');toast('AOA028 / AHA028 cloud verified','ok');if(b)b.textContent='✅ AOA028 / AHA028';return;}
+     if(!auto&&!confirm(L('確認：恢復 AHA028 宿舍淺綠塑膠椅（原 303、原登記人不變）；建立 AOA028 黑色辦公椅並移入錯放照片？新辦公椅位置與購入日留空待補。','Restore original AHA028 plastic chair and create AOA028 office chair with the misplaced photo? Leave unverified location and purchase date blank.','បញ្ជាក់ការកែទ្រព្យទាំងពីរ?')))return;
+     if(GC.sync.hasPending?.('asset'))throw Error('New pending edits; retry after sync / 有新異動，請先同步');assets=p.rows;photos=p.photos;recomputeCounters();saveLocal();await GC.storage?.flush?.();render();
      const up=await GC.sync.upload('asset',{silent:true,reason:'asset_code_photo_correction'});
      if(!up||up.ok===false||up.unmounted||up.busy||up.error||up.queued)throw Error('Saved locally; cloud sync pending / 已本機儲存，雲端尚待同步');
      const read=await GC.sync.download('asset',{silent:true});
      if(!read||read.ok===false||read.unmounted||read.busy||read.error)throw Error('Cloud read-back pending / 尚未完成雲端回讀');
      const remote=await read028Cloud();if(!verified028(remote))throw Error('Cloud read-back mismatch / 雲端回讀不一致');
-     toast('✅ AOA028 / AHA028 corrected','ok');if(b)b.textContent='✅ AOA028 / AHA028';
-   }catch(e){toast('⚠ '+e.message,'err');}finally{if(b)b.disabled=false;}
+     toast('✅ AOA028 / AHA028 corrected','ok');if(b)b.textContent='✅ AOA028 / AHA028';const n=document.getElementById('asset-repair-notice');if(n){n.hidden=false;n.firstChild.textContent=L('已核對兩筆正式雲端資產','Both cloud records verified','បានផ្ទៀងផ្ទាត់ទិន្នន័យទាំងពីរ');}
+   }catch(e){toast('⚠ '+e.message,'err');const n=document.getElementById('asset-repair-notice');if(n){n.hidden=false;n.firstChild.textContent='⚠ '+e.message;}}finally{if(b)b.disabled=false;}
  };
- if(new URLSearchParams(location.search).get('repair')==='028'){
-   const b=document.createElement('button');b.id='asset-repair-028';b.type='button';b.className='btn-imp';b.textContent='🔧 '+L('更正並核對雲端 AHA028 / AOA028','Correct and verify cloud AHA028 / AOA028','កែ និងផ្ទៀងផ្ទាត់ AHA028 / AOA028');b.style.cssText='display:block;margin:8px auto;max-width:95%;padding:10px';b.onclick=window.assetRepair028;
-   const anchor=document.querySelector('[onclick="assetSmartPhotos()"]');if(anchor)anchor.insertAdjacentElement('afterend',b);else document.body.prepend(b);
+ const n=document.getElementById('asset-repair-notice');if(n){const label=document.createElement('div');label.textContent=L('AHA028／AOA028 編號核對尚待完成','AHA028 / AOA028 cloud correction pending','រង់ចាំផ្ទៀងផ្ទាត់ AHA028 / AOA028');n.append(label);const b=document.createElement('button');b.id='asset-repair-028';b.type='button';b.className='btn-imp';b.textContent='🔧 '+L('更正並核對雲端','Correct and verify cloud','កែ និងផ្ទៀងផ្ទាត់');b.onclick=()=>window.assetRepair028(false);n.append(b);}
+ let autoAttempt=false;
+ function showRepair(){if(!assetReady||assetPreview)return;const bad=assets.find(x=>x.code==='AHA028'),other=assets.find(x=>x.code==='AOA028');if(!n)return;if(isOffice(bad)||isRestored(bad)&&isOffice(other)||new URLSearchParams(location.search).get('repair')==='028')n.hidden=false;else return;
+   if(autoAttempt||!isOffice(bad)||other||!original(bad)||!/^(pw|paul(?: weng)?)$/i.test(storedActor())||!navigator.onLine||GC.sync.hasPending?.('asset'))return;
+   autoAttempt=true;
+   const run=()=>{if(document.hidden||window.__gcScrollBusy)return;const current=assets.find(x=>x.code==='AHA028');if(!isOffice(current)||assets.some(x=>x.code==='AOA028'))return;window.assetRepair028(true);};
+   setTimeout(run,3500);
  }
+ const priorRender=window.render;window.render=function(){const r=priorRender.apply(this,arguments);showRepair();return r;};showRepair();
+
 })();</script>
 </body>
 </html>
