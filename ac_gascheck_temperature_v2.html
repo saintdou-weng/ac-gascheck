@@ -238,7 +238,7 @@ tbody tr:hover{background:var(--bg);}
 .nodata-row td{text-align:center;padding:32px;color:var(--text3);}
 </style>
   <!-- AC_GASCHECK Shared System -->
-<script src="./gascheck-core.js?v=20261202dg5"></script>
+<script src="./gascheck-core.js?v=20261208.14"></script>
 <script src="./gc-period-table.js?v=20261126a"></script>
 <script src="./ac-holidays.js?v=20261117m"></script>
 <script src="./ac-tg-chart.js?v=20261106d"></script>
@@ -3185,7 +3185,7 @@ function markTemperatureTelegramSent(ctx){
       telegramSlotFilter:(r,slot)=>tempTelegramSlotMatch(r,slot),
       telegramSlotsByPeriod:{day:['all']},
       telegramLanguage:true,
-      telegramDefaultLanguage:'km',
+      telegramDefaultLanguage:'km', telegramDefaultPeriod:'week', telegramPreviousWeek:true,
       /* 溫濕度沒有真正的核可流程：只提供摘要。 */
       telegramModes:['summary'],
       telegramAutoUpload:true,
