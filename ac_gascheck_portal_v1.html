@@ -153,7 +153,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.04;
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#5B4FCF;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🏠</div><div><div class="mb-zh" id="n-dorm">宿舍管理</div><div class="mb-en" id="s-dorm">Dormitory Hub</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb" href="ac_gascheck_cleaning_v2.html">
+  <a class="mb" href="ac_gascheck_cleaning_v2.html?v=20261208.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#2D7A5A;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🧹</div><div><div class="mb-zh" id="n-clean">清潔管理</div><div class="mb-en" id="s-clean">Cleaning Mgmt</div></div><div class="mb-arr">↗</div>
   </a>
@@ -622,7 +622,7 @@ async function pullAll() {
 var SYNC_MODS=[
   {id:'asset',       n:'asset', ic:'📦', u:'ac_gascheck_asset_v2.html'},
   {id:'dormitory',   n:'dorm',  ic:'🏠', u:'ac_gascheck_dormitory_v2.html'},
-  {id:'cleaning',    n:'clean', ic:'🧹', u:'ac_gascheck_cleaning_v2.html'},
+  {id:'cleaning',    n:'clean', ic:'🧹', u:'ac_gascheck_cleaning_v2.html?v=20261208.1'},
   {id:'keymovement', n:'key',   ic:'🔑', u:'ac_gascheck_keymovement_v2.html'},
   {id:'ehs',         n:'ehs',   ic:'♻️', u:'ac_gascheck_ehs_v2.html'},
   {id:'waterdrum',   n:'water', ic:'💧', u:'ac_gascheck_waterdrum_v2.html'},
@@ -827,7 +827,7 @@ function sendTgMenu() {
     '🏭 Vantage River Textiles · SHV';
   var buttons=[
     [{text:'📦 '+n.asset,  url:BASE_URL+'ac_gascheck_asset_v2.html'       },{text:'🏠 '+n.dorm,  url:BASE_URL+'ac_gascheck_dormitory_v2.html'}],
-    [{text:'🧹 '+n.clean,  url:BASE_URL+'ac_gascheck_cleaning_v2.html'    },{text:'🔑 '+n.key,   url:BASE_URL+'ac_gascheck_keymovement_v2.html'}],
+    [{text:'🧹 '+n.clean,  url:BASE_URL+'ac_gascheck_cleaning_v2.html?v=20261208.1'    },{text:'🔑 '+n.key,   url:BASE_URL+'ac_gascheck_keymovement_v2.html'}],
     [{text:'♻️ '+n.ehs,    url:BASE_URL+'ac_gascheck_ehs_v2.html'         },{text:'💧 '+n.water, url:BASE_URL+'ac_gascheck_waterdrum_v2.html'}],
     [{text:'🌡️ '+n.temp,   url:BASE_URL+'ac_gascheck_temperature_v2.html' },{text:'🏠 '+t('title'),url:BASE_URL+'ac_gascheck_portal_v1.html'}],
   ];

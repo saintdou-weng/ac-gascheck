@@ -11,22 +11,36 @@
   const cleaner = e => /clean(?:er|ing)?|housekeep|janitor|清潔|清洁|環境|环境|餐廳|餐厅|សម្អាត/i.test([e.grp,e.pos,e.dept,e.title].join(' '));
   const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Phnom_Penh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const areaDefaults = [
-    ['loc_factory_a','factory','A 廠廠房','Factory A · Factory floor','រោងចក្រ A · កន្លែងផលិត'],
-    ['loc_factory_b','factory','B 廠廠房','Factory B · Factory floor','រោងចក្រ B · កន្លែងផលិត'],
+    ['loc_factory_a','factory','A 廠廠房','Factory Floor A','កន្លែងផលិត A'],
+    ['loc_factory_b','factory','B 廠廠房','Factory Floor B','កន្លែងផលិត B'],
     ['loc_b_warehouse','warehouse','B 廠倉庫','Factory B · Warehouse','រោងចក្រ B · ឃ្លាំង'],
     ['loc_b_cutting','factory','B 廠裁剪區','Factory B · Cutting','រោងចក្រ B · ផ្នែកកាត់'],
-    ['loc_a_rear_women','toilet','A 廠後方女廁','Factory A · Rear women’s toilet','រោងចក្រ A · បង្គន់ស្ត្រីខាងក្រោយ'],
-    ['loc_a_canteen','canteen','A 廠食堂','Factory A · Canteen','រោងចក្រ A · អាហារដ្ឋាន'],
+    ['loc_a_rear_women','toilet','廁所 C','Toilet C','បង្គន់ C'],
+    ['loc_a_canteen','canteen','食堂','Canteen','អាហារដ្ឋាន'],
     ['loc_a_canteen_out','canteen','A 廠食堂外圍','Factory A · Canteen exterior','រោងចក្រ A · ខាងក្រៅអាហារដ្ឋាន'],
     ['loc_b_canteen','canteen','B 廠食堂','Factory B · Canteen','រោងចក្រ B · អាហារដ្ឋាន'],
     ['loc_b_canteen_out','canteen','B 廠食堂外圍','Factory B · Canteen exterior','រោងចក្រ B · ខាងក្រៅអាហារដ្ឋាន']
   ];
+  const activeOrder = ['loc_toilet_a','loc_toilet_b','loc_a_rear_women','loc_factory_a','loc_factory_b','loc_office','loc_kitchen','loc_a_canteen'];
+  const renamed = new Set(['loc_factory_a','loc_factory_b','loc_a_rear_women','loc_a_canteen']);
+  const retired = new Set(['loc_b_warehouse','loc_b_cutting','loc_a_canteen_out','loc_b_canteen','loc_b_canteen_out']);
+  const legacyArea = loc => !!loc && ['loc_factory','loc_canteen'].includes(loc.id);
+  const activeCleaningArea = loc => !!loc && !legacyArea(loc) && !retired.has(loc.id);
+  function cleaningAreas(list) {
+    const active=(list||[]).filter(activeCleaningArea);
+    const order=loc=>{
+      const rank=activeOrder.indexOf(loc.type==='kitchen'?'loc_kitchen':loc.id);
+      return rank<0?activeOrder.length:rank;
+    };
+    return active.sort((a,b)=>order(a)-order(b));
+  }
   function ensureAreas(db) {
     for(const [id,type,zh,en,km] of areaDefaults){
-      if(!db.locations.some(l=>l.id===id))db.locations.push({id,type,name:en,zh,km,resp:''});
+      const loc=db.locations.find(l=>l.id===id);
+      if(!loc)db.locations.push({id,type,name:en,zh,km,resp:''});
+      else if(renamed.has(id))Object.assign(loc,{name:en,zh,km});
     }
   }
-  const legacyArea = loc => !!loc && ['loc_factory','loc_canteen'].includes(loc.id);
   function metadata(v) {
     v = v && typeof v === 'object' ? v : {};
     const links = {}, assignments = {};
@@ -155,7 +169,7 @@
     const recent=current(records.filter(r=>text(r.date)===latest).flatMap(r=>recordRefs(r,people,m.links)));
     return recent.length?recent:current([responsible]);
   }
-  const core={norm,metadata,migrate,ensureAreas,legacyArea,unpack,roster,active,match,attendance,binRows,assigned,recordRefs,kitchen,cleaner};
+  const core={norm,metadata,migrate,ensureAreas,legacyArea,activeCleaningArea,cleaningAreas,unpack,roster,active,match,attendance,binRows,assigned,recordRefs,kitchen,cleaner};
   if(typeof module!=='undefined' && module.exports)module.exports=core;
   if(!g.document)return;
   const doc=g.document, $=id=>doc.getElementById(id);
@@ -324,7 +338,7 @@
   function paint() {
     const root=$('clean-team-root');if(!root)return;
     const rs=allRefs(),filtered=rs.filter(r=>norm(display(r)+' '+[person(r)?.grp,person(r)?.pos].join(' ')).includes(norm(search)));
-    const locations=(db().locations||[]).filter(l=>!legacyArea(l)&&norm(locLabel(l)+' '+refs(l).map(display).join(' ')).includes(norm(search)));
+    const locations=cleaningAreas(db().locations).filter(l=>norm(locLabel(l)+' '+refs(l).map(display).join(' ')).includes(norm(search)));
     root.innerHTML='<div class="ct-toolbar"><div><h2>👥 '+L('人員與工作分配','People & work assignments','បុគ្គលិក និងការចាត់តាំង')+'</h2><small>'+L('沿用原清潔員與檢查員；以工號連結 PSJHR 與每日出勤。','Existing cleaners and inspectors, linked to PSJHR and daily attendance.','ភ្ជាប់អ្នកសម្អាត និងអ្នកត្រួតពិនិត្យទៅ PSJHR និងវត្តមានប្រចាំថ្ងៃ។')+'</small></div><button class="btn bp" data-ct-action="refresh" '+(busy?'disabled':'')+'>'+(busy?'⏳ ':'☁️ ')+L('更新人員／出勤','Refresh people / attendance','ធ្វើបច្ចុប្បន្នភាពបុគ្គលិក / វត្តមាន')+'</button></div>'+
       '<div class="ct-controls"><label>'+L('出勤日期','Attendance date','កាលបរិច្ឆេទវត្តមាន')+' <input class="fi" type="date" id="ct-date" value="'+E(selectedDate)+'"></label><input class="fi" id="ct-search" value="'+E(search)+'" placeholder="'+L('找姓名、工號、組別…','Search name, ID, group…','ស្វែងរកឈ្មោះ លេខកូដ ក្រុម…')+'"></div>'+
       '<p class="ct-note" role="status">'+(busy?L('讀取中…','Reading…','កំពុងអាន…'):E(error || (source==='cloud'?L('已讀取 PSJHR 雲端；不會定時重複拉取。','PSJHR cloud loaded. No repeated polling.','បានអាន PSJHR ពពក។'):source==='local'?L('已讀取本機 PSJHR；按更新可讀取雲端新版。','Local PSJHR loaded; refresh for the latest cloud data.','បានអាន PSJHR ក្នុងឧបករណ៍។'):L('尚未取得 PSJHR 資料；原人名保留。','PSJHR is unavailable; existing names are retained.','មិនមានទិន្នន័យ PSJHR។'))))+'</p>'+
@@ -361,7 +375,7 @@
     await load();await loadAttendance(selectedDate);if(ticket!==readRequest||!$('clean-team-modal'))return;
     const rows=(db().records||[]).filter(r=>r&&!r._deleted&&r.locId===id).sort((a,b)=>text(b.date).localeCompare(text(a.date)));
     modal(locLabel(loc),'<p>'+E(selectedDate)+'</p>'+refs(loc).map(r=>personCard(r)).join('')+
-      (!legacyArea(loc)?'<button class="btn bp" data-ct-action="assign" data-id="'+E(id)+'">'+L('編輯分配','Edit assignments','កែសម្រួលការចាត់តាំង')+'</button>':'')+
+      (activeCleaningArea(loc)?'<button class="btn bp" data-ct-action="assign" data-id="'+E(id)+'">'+L('編輯分配','Edit assignments','កែសម្រួលការចាត់តាំង')+'</button>':'')+
       '<h3>'+L('垃圾桶','Dustbins','ធុងសំរាម')+'</h3>'+binList((db().bins||[]).filter(b=>b.locId===id&&!b._deleted))+
       '<h3>'+L('清潔歷史','Cleaning history','ប្រវត្តិសម្អាត')+' · '+rows.length+'</h3>'+recordList(rows));
   }
@@ -369,7 +383,7 @@
     const ticket=++readRequest;
     await load();try{await loadAttendance(selectedDate);}catch(_){}if(ticket!==readRequest)return;
     const p=person(ref),rows=personRecords(ref);
-    const areas=(db().locations||[]).filter(l=>!legacyArea(l)&&assigned(db(),l,people,today()).some(r=>r===ref||p&&person(r)?.id===p.id));
+    const areas=cleaningAreas(db().locations).filter(l=>assigned(db(),l,people,today()).some(r=>r===ref||p&&person(r)?.id===p.id));
     const locations=areas.map(l=>'<button class="btn bo" data-ct-action="location" data-id="'+E(l.id)+'">'+E(locLabel(l))+'</button>').join('');
     const assignment=p&&active(p,today())?'<button class="btn bp" data-ct-action="person-areas" data-ref="hr:'+E(p.id)+'">'+L('編輯負責區域','Edit areas','កែតំបន់')+'</button>':'';
     const profile=p?'<a class="btn bo" href="https://saintdou-weng.github.io/psjhr/#empno-'+encodeURIComponent(p.id)+'" target="_blank" rel="noopener">PSJHR ↗</a>':'';
@@ -378,7 +392,7 @@
   }
   function personAreas(ref) {
     const p=person(ref);if(!p||!active(p,today()))return;
-    modal(display(ref),'<form id="ct-person-areas">'+db().locations.filter(l=>!legacyArea(l)).map(l=>{
+    modal(display(ref),'<form id="ct-person-areas">'+cleaningAreas(db().locations).map(l=>{
       const checked=assigned(db(),l,people,today()).some(r=>r===ref||person(r)?.id===p.id);
       return '<label class="ct-choice"><input type="checkbox" value="'+E(l.id)+'" '+(checked?'checked':'')+'> '+E(locLabel(l))+'</label>';
     }).join('')+'<button type="button" class="btn bp" data-ct-action="save-person-areas" data-ref="'+E(ref)+'">'+L('儲存分配','Save assignments','រក្សាទុកការចាត់តាំង')+'</button></form>');
