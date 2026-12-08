@@ -1,3 +1,5 @@
+/* 20261209: pause once on migration; retain all settings and subsequent manual changes. */
+(function(){try{const k='ac_gascheck_visual_v1',m=k+'_pause_20261209';if(!localStorage.getItem(m)){const p=JSON.parse(localStorage.getItem(k)||'{}')||{};p.on=false;localStorage.setItem(k,JSON.stringify(p));localStorage.setItem(m,'1')}}catch(_){}})();
 /* ui-motion.js — 共用介面動效（2026-11-22 Paul 指定 5 項規格；GASCheck 與 AC-GA-EXP 共用同一份）
  * 1 懸停回饋：按鈕上移 2px、陰影加深、底色加深 8%、150ms ease-out、手型游標（只在有滑鼠的裝置）
  * 2 游標聚光燈：深色底的卡片網格（目前：GASCheck 平台首頁模組格），半徑 240px、15% 光圈，並照亮範圍內卡片邊框
