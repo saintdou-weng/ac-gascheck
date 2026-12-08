@@ -295,7 +295,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
 <script src="./gc-import-hub.js?v=20261022a"></script>
 <script src="./ac-report-doc.js?v=20261022a"></script>
 <script src="./gc-report.js?v=20261022a"></script>
-<style>@media(max-width:768px){#cgrid .gip-row{content-visibility:auto;contain-intrinsic-size:auto 75px}#cgrid .gip-th{object-fit:cover}}</style></head>
+<style>@media(max-width:768px){#cgrid .gip-row{content-visibility:auto;contain-intrinsic-size:auto 75px}#cgrid .gip-th{object-fit:cover}}</style><style>#asset-linked-chart{margin:8px 0;padding:10px;border-radius:10px;background:var(--sur,#fff)}.asset-linked-bar{display:grid;grid-template-columns:minmax(95px,1fr) minmax(45px,2fr) 40px;align-items:center;gap:6px;width:100%;min-height:34px;text-align:left;border:0;background:transparent;color:inherit}.asset-linked-bar i{height:10px;background:#26876c;border-radius:4px}.sc[data-asset-stat]{cursor:pointer;text-align:left;font:inherit;color:inherit}#asset-filter-notice{padding:8px;margin:6px 0;border:1px solid #16835a;border-radius:8px}#asset-repair-notice{padding:8px;margin:6px 0;border:1px solid #b77815;border-radius:8px}#asset-inline-metrics span[role=button]{cursor:pointer}#asset-load-status[hidden],#asset-filter-notice[hidden],#asset-repair-notice[hidden]{display:none!important}</style></head>
 <body>
 
 <!-- ════ APP（不需登入；核可只由 Paul 在 Telegram 按鈕決定）════ -->
@@ -340,7 +340,10 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <button class="btn-lbl" onclick="openBatchPrint()">🏷️ <span data-t="labels">標籤</span></button>
     <button class="btn-sm btn-clear" onclick="clearAllData()" id="btn-clear">🗑 <span data-t="clearAll">清除全部</span></button>
   </div>
+  <div id="asset-load-status" role="status" style="padding:10px;font-weight:700">讀取清冊…</div>
+  <div id="asset-repair-notice" hidden></div>
   <div class="stats" id="stats-bar"></div>
+  <div id="asset-filter-notice" hidden></div><div id="asset-linked-chart"></div>
 
   <div class="twrap">
     <table class="tbl">
@@ -668,6 +671,10 @@ function disposalLabel(v){const d=DISPOSAL.find(x=>x.v===v);return d?L(d.t[0],d.
 // STATE
 // ════════════════════════════════
 let assets=[],photos={},cnts={AOA:1,AHA:1},pending=[];
+let assetReady=false,assetPreview=false,assetViewFilter=null,assetCacheTimer=0;
+const ASSET_VIEW_CACHE='vrt_asset_view_cache_v2';
+function assetViewCache(){try{const j=JSON.parse(localStorage.getItem(ASSET_VIEW_CACHE)||'null');if(j&&Array.isArray(j.rows)&&j.rows.length){assets=j.rows;photos=j.photos||{};assetPreview=true;return true;}}catch(_){}return false;}
+function cacheAssetView(){if(!assetReady)return;clearTimeout(assetCacheTimer);assetCacheTimer=setTimeout(()=>{try{const rows=assets.map(a=>{const {history,photos:ph,photoHist,photoStage,photoNotes,photoRoles,...r}=a;return {...r,history:(history||[]).map(h=>({type:h.type,date:h.date,actor:h.actor})),photos:typeof ph==='string'&&!ph.startsWith('data:')?ph:''};});const pics={};for(const [k,v] of Object.entries(photos))if(typeof v==='string'&&!v.startsWith('data:'))pics[k]=v;localStorage.setItem(ASSET_VIEW_CACHE,JSON.stringify({rows,photos:pics,at:Date.now()}));}catch(_){}},600);}
 let editCode=null,viewCode=null,reqType=null,formPhoto=null;
 let lang=(typeof GC!=='undefined'&&GC.i18n&&GC.i18n.lang)||(function(){try{return localStorage.getItem('gc_lang')||'zh';}catch(e){return'zh';}})();
 let curZone='',sc='code',sd=1;
@@ -860,7 +867,7 @@ function describeHistory(h){
 // ZONE
 // ════════════════════════════════
 function setZone(z){
-  curZone=z;try{localStorage.setItem(ZONE_PREF_KEY,z);}catch(e){}
+  assetViewFilter=null;const n=document.getElementById('asset-filter-notice');if(n)n.hidden=true;curZone=z;try{localStorage.setItem(ZONE_PREF_KEY,z);}catch(e){}
   document.querySelectorAll('.ztab').forEach(b=>b.classList.remove('on'));
   const el=document.getElementById(z?'zt-'+(z==='factory'?'fac':z==='expat'?'exp':'loc'):'zt-all');
   if(el)el.classList.add('on');render();
@@ -880,17 +887,22 @@ function getFiltered(){
   const fs=document.getElementById('f-st')?.value||'';
   return assets.filter(a=>{
     const mq=!q||[a.code,a.name,a.brand,a.model,a.user,a.location,a.color,a.size,a.remark,catLabel(a.category)].some(v=>v&&String(v).toLowerCase().includes(q));
-    return mq&&(!curZone||a.zone===curZone)&&(!fc||catCode(a.category)===fc)&&(!fco||String(a.code||'').startsWith(fco))&&(!fs||a.status===fs);
+    return (!assetViewFilter||assetViewFilter(a))&&mq&&(!curZone||a.zone===curZone)&&(!fc||catCode(a.category)===fc)&&(!fco||String(a.code||'').startsWith(fco))&&(!fs||a.status===fs);
   }).sort((a,b)=>{let va=a[sc]||'',vb=b[sc]||'';if(sc==='qty'||sc==='unitPrice'){va=+va;vb=+vb}return va<vb?-sd:va>vb?sd:0});
 }
 function render(){
   recomputeCounters();
   const list=getFiltered();
+  const status=document.getElementById('asset-load-status');if(status){status.hidden=assetReady&&!assetPreview;status.textContent=assetPreview?L('顯示上次快取，背景讀取正式資料…','Showing cached view; loading records…','បង្ហាញទិន្នន័យចាស់ កំពុងអានទិន្នន័យ') : L('正在讀取本機清冊…','Loading local register…','កំពុងអានបញ្ជីទ្រព្យ');}
+  if(!assetReady&&!assetPreview){document.querySelectorAll('.zcnt').forEach(e=>e.textContent='…');return;}
   const el=document.getElementById('cnt');if(el)el.textContent=list.length;
   updateZone();renderStats();if(matchMedia('(max-width:768px)').matches){const tb=document.getElementById('tbod');if(tb&&tb.childElementCount)tb.replaceChildren();renderCards(list);}else{const cg=document.getElementById('cgrid');if(cg&&cg.childElementCount)cg.replaceChildren();renderTable(list);}
   const fm=document.getElementById('m-form');if(fm&&!fm.classList.contains('hidden')&&!editCode)upCP();
   if(typeof window.renderAssetInlineAnalysis==='function')window.renderAssetInlineAnalysis();
+  cacheAssetView();
 }
+function assetFilterBy(label,fn){if(!assetGuardReady())return;assetViewFilter=fn;const n=document.getElementById('asset-filter-notice');n.hidden=false;n.innerHTML='<b>'+esc(label)+'</b> <button type="button" onclick="assetClearFilter()">✕ '+esc(L('清除篩選','Clear filter','លុបតម្រង'))+'</button>';render();(document.getElementById(matchMedia('(max-width:768px)').matches?'cgrid':'tbod'))?.scrollIntoView({block:'start',behavior:'instant'});}
+function assetClearFilter(){assetViewFilter=null;document.getElementById('asset-filter-notice').hidden=true;render();}
 function renderStats(){
   const box=document.getElementById('stats-bar');if(!box)return;
   const inU=assets.filter(x=>x.status==='active').length,rep=assets.filter(x=>x.status==='repair').length,dis=assets.filter(x=>x.status==='disposed').length;
@@ -901,7 +913,9 @@ function renderStats(){
     ['🔧',stLabel('repair'),rep,items,'#d97706'],
     ['🗑️',stLabel('disposed'),dis,items,'#dc2626'],
     ['💰',L('資產總值','Total value','តម្លៃសរុប'),'$'+numText(tv,{maximumFractionDigits:0}),'USD','#7c3aed'],
-  ].map(([i,l,v,u,c])=>`<div class="sc"><div class="sc-i">${i}</div><div><div class="sc-l">${esc(l)}</div><div class="sc-v" style="color:${c}">${esc(v)}<span style="font-size:10px;font-weight:400;color:var(--tx3);margin-left:3px">${esc(u)}</span></div></div></div>`).join('');
+  ].map(([i,l,v,u,c],idx)=>`<button type="button" class="sc" data-asset-stat="${idx}"><div class="sc-i">${i}</div><div><div class="sc-l">${esc(l)}</div><div class="sc-v" style="color:${c}">${esc(v)}<span style="font-size:10px;font-weight:400;color:var(--tx3);margin-left:3px">${esc(u)}</span></div></div></button>`).join('');
+  box.querySelectorAll('[data-asset-stat]').forEach(b=>b.onclick=()=>{const idx=+b.dataset.assetStat,labels=[L('全部資產','All assets','ទ្រព្យទាំងអស់'),stLabel('active'),stLabel('repair'),stLabel('disposed'),L('有金額資產','Assets with value','ទ្រព្យមានតម្លៃ')];assetFilterBy(labels[idx],a=>idx===0||idx===1&&a.status==='active'||idx===2&&a.status==='repair'||idx===3&&a.status==='disposed'||idx===4&&Number(a.unitPrice)>0);});
+
 }
 function pcell(code){const p=shPhCode(code);if(p)return`<img loading="lazy" decoding="async" src="${esc(photoSrc(p))}" class="pcell" alt="" onclick="lightbox(shPhCode('${esc(code)}'))">`;return`<div class="pcell-e">📷</div>`}
 function rowActions(a,compact){
@@ -1010,7 +1024,7 @@ function cancelEdit(fromClose){
   document.querySelectorAll('#m-form .gc-invalid').forEach(el=>el.classList.remove('gc-invalid'));
   if(!fromClose){closeM('m-form');if(wasEditing)toast(L('已取消編輯','Edit cancelled','បានបោះបង់ការកែ'),'info');}
 }
-function openAdd(){
+function openAdd(){if(!assetGuardReady())return;
   editCode=null;formPhoto=null;document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value='';for(const id of ['f-dept','f-spec','f-year'])document.getElementById(id).value='';
   document.getElementById('btn-del').classList.add('hidden');document.getElementById('edit-banner').classList.add('hidden');
   ['f-nm','f-br','f-md','f-cl','f-sz','f-lc','f-us','f-rm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
@@ -1023,7 +1037,7 @@ function openAdd(){
   document.getElementById('f-dt').value=today();document.getElementById('f-pi').value='';document.getElementById('f-pc').value='';
   document.getElementById('dup-w').style.display='none';refreshFormTexts();upCP();openM('m-form');
 }
-function openEdit(code){
+function openEdit(code){if(!assetGuardReady())return;
   const smartExisting=assets.find(x=>x.code===code);document.getElementById('smart-code-field').hidden=false;document.getElementById('f-smart-code').value=code;for(const [id,key] of [['f-dept','department'],['f-spec','specification'],['f-year','year']])document.getElementById(id).value=smartExisting?.[key]||'';
   const a=assets.find(x=>x.code===code);if(!a)return;
   editCode=code;formPhoto=photos[code]||null;
@@ -1448,7 +1462,7 @@ function saveLocal(){
 function loadLocal(){
   try{
     const a=localStorage.getItem('vrt_a7'),p=localStorage.getItem('vrt_p7'),ph=localStorage.getItem('vrt_photos');
-    if(a){const list=JSON.parse(a);assets=Array.isArray(list)?list.filter(x=>x&&!x._deleted):[];}
+    if(a){const list=JSON.parse(a);assets=Array.isArray(list)?list.filter(x=>x&&!x._deleted):[];}else if(assetPreview){assets=[];photos={};}
     if(p){const list=JSON.parse(p);pending=Array.isArray(list)?list:[];}
     if(ph){const saved=JSON.parse(ph);if(saved&&typeof saved==='object')photos=saved;}
     assets.forEach(a=>{const p=assetPhotoValue(a.photos);if(p&&a.code&&!photos[a.code])photos[a.code]=p;});
@@ -1477,11 +1491,10 @@ function upCPIfOpen(){const fm=document.getElementById('m-form');if(fm&&!fm.clas
 // BOOT（無登入：直接進入資產清單）
 // ════════════════════════════════
 function bootAsset(){
-  rebuildSelects();applyStatic();setZone(curZone);
-  updateUHdr();loadAssetCachedThenRefresh();
-  setLang(lang);
+  loadLocal();assetReady=true;assetPreview=false;rebuildSelects();applyStatic();setZone(curZone);updateUHdr();setLang(lang);
 }
-rebuildSelects();applyStatic();
+function assetGuardReady(){if(assetReady)return true;toast(L('正式資料載入後才可修改','Wait for actual records before editing','រង់ចាំទិន្នន័យពិតមុនកែប្រែ'),'err');return false;}
+rebuildSelects();applyStatic();assetViewCache();render();
 if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(bootAsset,bootAsset);else bootAsset();
 </script>
 
@@ -1643,7 +1656,8 @@ if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(b
   window.setAssetAnalysisPeriod=function(p){assetAnalysisPeriod=p;document.querySelectorAll('[data-asset-period]').forEach(b=>b.classList.toggle('on',b.dataset.assetPeriod===p));syncAssetPeriodInputs();renderAssetInlineAnalysis();renderAssetAnalysis();};
   window.setAssetAnalysisRef=function(value){assetAnalysisRef=assetCanonicalRef(value,assetAnalysisPeriod)||today();syncAssetPeriodInputs();renderAssetInlineAnalysis();renderAssetAnalysis();};
   window.shiftAssetAnalysisRef=function(delta){const d=new Date((assetAnalysisRef||today())+'T00:00:00');if(assetAnalysisPeriod==='year')d.setFullYear(d.getFullYear()+delta);else if(assetAnalysisPeriod==='month')d.setMonth(d.getMonth()+delta);else d.setDate(d.getDate()+delta*(assetAnalysisPeriod==='week'?7:1));assetAnalysisRef=_localYMD(d);syncAssetPeriodInputs();renderAssetInlineAnalysis();renderAssetAnalysis();};
-  window.renderAssetInlineAnalysis=function(){const box=document.getElementById('asset-inline-metrics');if(!box)return;const x=analysisMetrics();box.innerHTML='<span>📦 <b>'+assets.length+'</b> '+esc(L3('有效資產','active assets','ទ្រព្យសកម្ម'))+'</span><span>🔄 <b>'+x.codes.size+'</b> '+esc(L3('有異動','changed','បានផ្លាស់ប្ដូរ'))+'</span><span title="'+esc(L3('新增','Added','បានបន្ថែម'))+'">＋ <b>'+x.added+'</b></span><span title="'+esc(L3('刪除','Deleted','បានលុប'))+'">🗑 <b>'+x.removed+'</b></span><span title="'+esc(L3('有照片','With photo','មានរូបថត'))+'">📷 <b>'+x.photosCount+'</b></span>';};
+  window.renderAssetInlineAnalysis=function(){const box=document.getElementById('asset-inline-metrics');if(!box||!assetReady&&!assetPreview)return;const x=analysisMetrics();box.innerHTML='<span>📦 <b>'+assets.length+'</b> '+esc(L3('有效資產','active assets','ទ្រព្យសកម្ម'))+'</span><span>🔄 <b>'+x.codes.size+'</b> '+esc(L3('有異動','changed','បានផ្លាស់ប្ដូរ'))+'</span><span title="'+esc(L3('新增','Added','បានបន្ថែម'))+'">＋ <b>'+x.added+'</b></span><span title="'+esc(L3('刪除','Deleted','បានលុប'))+'">🗑 <b>'+x.removed+'</b></span><span title="'+esc(L3('有照片','With photo','មានរូបថត'))+'">📷 <b>'+x.photosCount+'</b></span>';const labels=[L3('全部資產','All assets','ទ្រព្យទាំងអស់'),L3('有異動','Changed','បានផ្លាស់ប្ដូរ'),L3('新增','Added','បានបន្ថែម'),L3('刪除紀錄','Deleted records','កំណត់ត្រាលុប'),L3('有照片','With photo','មានរូបថត')];const added=new Set(x.events.filter(h=>h.type==='created').map(h=>h.code));box.querySelectorAll('span').forEach((b,i)=>{b.tabIndex=0;b.setAttribute('role','button');b.onclick=()=>{if(!assetGuardReady())return;if(i===3){openAssetAnalysis();const body=document.getElementById('asset-analysis-body');const ds=tombstones().filter(h=>inPeriod(String(h.deletedAt||h.updatedAt||'').slice(0,10),assetAnalysisPeriod,analysisRef()));body.innerHTML='<h3>'+esc(labels[i])+'</h3>'+ds.map(h=>'<p>'+esc(h.code||h.id)+' · '+esc(h.name||'')+' · '+esc(String(h.deletedAt||h.updatedAt||'').slice(0,10))+'</p>').join('');return;}assetFilterBy(labels[i],a=>i===0||i===1&&x.codes.has(a.code)||i===2&&added.has(a.code)||i===4&&!!shPh(a));};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click();}};});renderLinkedAssetChart(x);};
+  function renderLinkedAssetChart(x){const box=document.getElementById('asset-linked-chart');if(!box)return;const groups=new Map();assets.forEach(a=>{const c=catCode(a.category)||'other';groups.set(c,(groups.get(c)||0)+1);});const arr=[...groups].sort((a,b)=>b[1]-a[1]),max=Math.max(1,...arr.map(v=>v[1]));box.innerHTML='<details open><summary>📊 '+esc(L3('資產類別分布','Assets by category','ទ្រព្យតាមប្រភេទ'))+'</summary>'+arr.map(([k,n])=>'<button type="button" class="asset-linked-bar" data-cat="'+esc(k)+'"><span>'+esc(catLabel(k))+'</span><i style="width:'+(100*n/max)+'%"></i><b>'+n+'</b></button>').join('')+'</details>';box.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>assetFilterBy(catLabel(b.dataset.cat),a=>(catCode(a.category)||'other')===b.dataset.cat));}
   window.renderAssetAnalysis=function(){const body=document.getElementById('asset-analysis-body');if(!body)return;const x=analysisMetrics(),events=x.events,qty=assets.reduce((a,v)=>a+(+v.qty||0),0),value=assets.reduce((a,v)=>a+(+v.qty||0)*(+v.unitPrice||0),0),actors=[...new Set(events.map(h=>h.actor||'').filter(Boolean))];const sc=(l,v)=>'<div class="sc"><div><div class="sc-l">'+esc(l)+'</div><div class="sc-v">'+esc(v)+'</div></div></div>';body.innerHTML='<div class="stats">'+sc(L3('異動次數','Events','ព្រឹត្តិការណ៍'),events.length)+sc(L3('目前數量','Current qty','បរិមាណបច្ចុប្បន្ន'),qty)+sc(L3('目前總值','Current value','តម្លៃបច្ចុប្បន្ន'),'$'+value.toLocaleString('en-US'))+sc(L3('操作人數','People','អ្នកធ្វើ'),actors.length)+'</div><div style="overflow:auto;margin-top:14px"><table class="tbl"><thead><tr>'+[L3('日期','Date','កាលបរិច្ឆេទ'),L3('類型','Type','ប្រភេទ'),L3('編號','Code','លេខកូដ'),L3('資產','Asset','ទ្រព្យ'),L3('操作人','By','ដោយ'),L3('說明','Detail','លម្អិត')].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+events.sort((a,b)=>b.date.localeCompare(a.date)).map(h=>'<tr><td>'+esc(h.date)+'</td><td>'+esc(typeof histTypeLabel==='function'?histTypeLabel(h.type):h.type)+'</td><td>'+esc(h.code)+'</td><td>'+esc(h.name)+'</td><td>'+esc(h.actor||'—')+'</td><td>'+esc(typeof describeHistory==='function'?describeHistory(h):(h.desc||''))+'</td></tr>').join('')+'</tbody></table></div>';};
   window.openAssetAnalysis=function(){syncAssetPeriodInputs();renderAssetAnalysis();openM('m-asset-analysis');};
 
@@ -1761,7 +1775,7 @@ if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(b
     if(!document.getElementById('m-asset-analysis')){const m=document.createElement('div');m.className='ovl hidden';m.id='m-asset-analysis';m.innerHTML='<div class="mdl"><div class="mhead"><div class="mtitle">📊 <span data-t="historyAnalysis">'+esc(L3('資產歷史分析','Asset history analysis','វិភាគប្រវត្តិទ្រព្យ'))+'</span></div><button class="mcls" onclick="closeM(\'m-asset-analysis\')" aria-label="✕">✕</button></div><div class="mbody"><div class="lbl-opts"><button class="lbl-opt" data-asset-period="day" data-t="day" onclick="setAssetAnalysisPeriod(\'day\')">Day</button><button class="lbl-opt" data-asset-period="week" data-t="week" onclick="setAssetAnalysisPeriod(\'week\')">Week</button><button class="lbl-opt on" data-asset-period="month" data-t="month" onclick="setAssetAnalysisPeriod(\'month\')">Month</button><button class="lbl-opt" data-asset-period="year" data-t="year" onclick="setAssetAnalysisPeriod(\'year\')">Year</button><input type="month" id="asset-analysis-ref" onchange="setAssetAnalysisRef(this.value)"></div><div id="asset-analysis-body"></div></div></div>';document.body.appendChild(m);syncAssetPeriodInputs();}
   }
   function hydrateAsset(){
-    loadLocal();
+    if(!assetReady)return;
     const governed=cleanupMalformed(assets.concat(tombstones()),'invalid_asset_code');
     assets=governed.active;setTombstones(governed.dead);if(governed.removed)saveLocal();queueCleanupSync(governed.removed);
     if(typeof recomputeCounters==='function')recomputeCounters();
@@ -1769,7 +1783,7 @@ if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(b
     render();
   }
   window.deleteAssetRow=async function(code){
-    const item=assets.find(a=>a.code===code);if(!item||!confirm(L3('確定刪除 ','Delete ','លុប ')+code+' · '+(item.name||'')+'?'))return;
+    if(!assetGuardReady())return;const item=assets.find(a=>a.code===code);if(!item||!confirm(L3('確定刪除 ','Delete ','លុប ')+code+' · '+(item.name||'')+'?'))return;
     assets=assets.filter(a=>a.code!==code);delete photos[code];addTombstone(item,'user_delete');if(typeof batchSelected!=='undefined')batchSelected.delete(code);saveLocal();render();toast('✅ '+L3('已刪除，背景同步中','Deleted; syncing in background','បានលុប កំពុងធ្វើសមកាលកម្ម')+': '+code,'ok');
     if(window.GC&&GC.sync&&GC.sync.schedule)GC.sync.schedule('asset','user_delete');
   };
@@ -1818,6 +1832,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
     if(typeof GC==='undefined'||!GC.attach){ setTimeout(boot,150); return; }
     GC.attach({
       tool:'asset',
+      onStorageChange:function(e){if(!assetReady||!e.remote||!(e.keys||[e.key]).some(k=>['vrt_a7','vrt_photos','vrt_asset_tombstones'].includes(k)))return;loadLocal();render();},
       exportHandler:function(){return exportExcel();},
       title:'Asset',
       gasUrl: GAS_URL,
@@ -1845,7 +1860,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
         let savedPhotos={};try{savedPhotos=JSON.parse(localStorage.getItem('vrt_photos')||'{}')||{};}catch(e){}
         const active=list.map(a=>Object.assign({},a,{id:a.id||a.code,photos:assetPhotoValue(savedPhotos[a.code])||assetPhotoValue(a.photos)}));let dead=[];try{dead=JSON.parse(localStorage.getItem('vrt_asset_tombstones')||'[]');}catch(e){}return active.concat(Array.isArray(dead)?dead:[]);
       }catch(e){ return []; } },
-    write(list){ try{ const governed=window.ASSET_V29?ASSET_V29.cleanupMalformed(list||[],'invalid_asset_code'):{active:(list||[]).filter(a=>a&&!a._deleted),dead:(list||[]).filter(a=>a&&a._deleted),removed:0};const active=governed.active,dead=governed.dead,nextPhotos={};active.forEach(a=>{const p=assetPhotoValue(photos[a.code])||assetPhotoValue(a.photos);if(p&&a.code)nextPhotos[a.code]=p;});photos=nextPhotos;assets=active.map(a=>Object.assign({},a,{id:a.id||a.code}));localStorage.setItem('vrt_a7',JSON.stringify(assets));localStorage.setItem('vrt_asset_tombstones',JSON.stringify(dead));localStorage.setItem('vrt_photos',JSON.stringify(nextPhotos));if(governed.removed&&window.ASSET_V29)ASSET_V29.queueCleanupSync(governed.removed);render(); }catch(e){ console.warn('asset cloud write failed',e); } },
+    write(list){ try{ const governed=window.ASSET_V29?ASSET_V29.cleanupMalformed(list||[],'invalid_asset_code'):{active:(list||[]).filter(a=>a&&!a._deleted),dead:(list||[]).filter(a=>a&&a._deleted),removed:0};const active=governed.active,dead=governed.dead,nextPhotos={},oldByCode=new Map(assets.map(x=>[x.code,x]));active.forEach(a=>{const old=oldByCode.get(a.code);const p=assetPhotoValue(a.photos)||(old&&old.updatedAt===a.updatedAt?assetPhotoValue(photos[a.code]):'');if(p&&a.code)nextPhotos[a.code]=p;});const next=active.map(a=>Object.assign({},a,{id:a.id||a.code}));if(assetReady&&JSON.stringify(next)===JSON.stringify(assets)&&JSON.stringify(nextPhotos)===JSON.stringify(photos)&&JSON.stringify(dead)===localStorage.getItem('vrt_asset_tombstones'))return;photos=nextPhotos;assets=next;assetReady=true;assetPreview=false;localStorage.setItem('vrt_a7',JSON.stringify(assets));localStorage.setItem('vrt_asset_tombstones',JSON.stringify(dead));localStorage.setItem('vrt_photos',JSON.stringify(nextPhotos));if(governed.removed&&window.ASSET_V29)ASSET_V29.queueCleanupSync(governed.removed);render(); }catch(e){ console.warn('asset cloud write failed',e); } },
     });
     try{
       const removed=+(localStorage.getItem('vrt_asset_cleanup_pending_v1')||0);
@@ -1992,7 +2007,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
   const _ria=window.renderAssetInlineAnalysis;
   if(typeof _ria==='function')window.renderAssetInlineAnalysis=function(){const r=_ria.apply(this,arguments);try{document.querySelectorAll('#asset-inline-metrics>span[title]').forEach(sp=>{if(!sp.querySelector('small'))sp.insertAdjacentHTML('beforeend',' <small>'+esc(sp.getAttribute('title'))+'</small>');});}catch(e){}return r;};
   /* 「詳情」與快速狀態都改開物品頁（原本的詳細視窗 m-det 留著不用） */
-  window.openDetail=function(code){viewCode=code;if(ip.isOpen()&&ip.currentId()===String(code)){ip.refresh();return;}ip.open(code);};
+  window.openDetail=function(code){if(!assetGuardReady())return;viewCode=code;if(ip.isOpen()&&ip.currentId()===String(code)){ip.refresh();return;}ip.open(code);};
   /* 手機：卡片清單改成一筆一行（cgrid 原本就只在手機顯示） */
   let cardObserver=null,cardToken=0,cardShown=48,cardSig='';
   window.renderCards=function(list){
