@@ -3940,9 +3940,14 @@ GC.attach = function (cfg) {
       .forEach(hide);
   }
 
-  let period = 'month';
+  let period = C.telegramDefaultPeriod || 'month';
   let periodAnchor = U.ymd(new Date());
   let periodRef = '';
+  if(C.telegramPreviousWeek){
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Phnom_Penh',dateStyle:'short'}).format(new Date());
+    const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)-7);
+    periodAnchor=periodRef=d.toISOString().slice(0,10);
+  }
   let mode = 'summary';
   let scope = C.telegramScopeMultiple ? ['all'] : 'all';
   let slot = C.telegramSlotMultiple ? [C.telegramDefaultSlot || 'all'] : (C.telegramDefaultSlot || 'all');
