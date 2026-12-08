@@ -201,6 +201,9 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
 #loc-cleaner-map .loc-rule-chip.pass{background:#dcfce7;color:#14532d;border-color:#15803d}
 #loc-cleaner-map .loc-rule-chip.fail{background:#fee2e2;color:#991b1b;border-color:#b91c1c}
 #loc-cleaner-map .loc-allok{grid-column:1/-1}
+#loc-cleaner-map .loc-rule-card{content-visibility:auto;contain-intrinsic-size:auto 320px}
+#loc-cleaner-map .loc-rule-chip,#locs-wrap .sl{transition:none!important;animation:none!important;backdrop-filter:none!important;box-shadow:none!important}
+#clean-bulk-actions button{touch-action:manipulation}
 @media(max-width:640px){#locs-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}#loc-cleaner-map{grid-template-columns:1fr}#loc-cleaner-map .loc-rule-chips{grid-template-columns:repeat(2,minmax(0,1fr))}#loc-cleaner-map .loc-rule-head{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -279,7 +282,7 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
       <div class="fg" style="grid-column:span 2"><div class="fl"><span data-i="f-loc">地點（可多選）</span> <span style="color:var(--red)">*</span><span id="sel-loc-count" style="float:right">0 已選</span></div><div class="sw" id="locs-wrap"></div></div>
       <div class="fg"><div class="fl"><span data-i="f-default-cleaner">預設清潔員（套用全部）</span></div><select class="fi" id="r-cleaner" onchange="state.applyDefaultCleaner(this.value)"><option value="">— 選擇 —</option></select></div>
       <div class="fg"><div class="fl"><span data-i="f-checker">檢查員</span> <span style="color:var(--red)">*</span></div><select class="fi" id="r-checker" onchange="cleaningMemoSet(m=>{m.checker=this.value;})"><option value="">— 選擇 —</option></select></div>
-      <div class="fg" style="grid-column:1/-1"><div class="fl"><span data-i="f-cleaner-by-location">各地點清潔員、時段與項目</span> <span style="color:var(--red)">*</span></div><div id="loc-cleaner-map" class="loc-cleaner-map"></div></div>
+      <div class="fg" style="grid-column:1/-1"><div class="fl"><span data-i="f-cleaner-by-location">各地點清潔員、時段與項目</span> <span style="color:var(--red)">*</span></div><div id="clean-bulk-actions" data-no-i18n style="display:flex;gap:6px;padding:6px;flex-wrap:wrap"></div><div id="loc-cleaner-map" class="loc-cleaner-map"></div></div>
       <div class="fg" style="grid-column:1/-1"><div class="fl" data-i="f-photo">📷 照片 Photos</div><div id="r-photos"></div></div>
       <input type="hidden" id="r-photo-n" value="0">
     </div>
@@ -811,7 +814,7 @@ function applyCleaningStaticLanguage(){
 }
 function scheduleCleaningStaticLanguage(){clearTimeout(_cleanLangTimer);_cleanLangTimer=setTimeout(applyCleaningStaticLanguage,40);}
 if(typeof MutationObserver!=='undefined'){
-  const _cleanObserver=new MutationObserver(()=>{if(!_cleanApplying)scheduleCleaningStaticLanguage();});
+  const _cleanObserver=new MutationObserver(records=>{if(!_cleanApplying&&records.some(r=>{const el=r.target.nodeType===1?r.target:r.target.parentElement;return el&&!el.closest(CLEAN_NO_TRANSLATE+',#ts-now');}))scheduleCleaningStaticLanguage();});
   const observeClean=()=>document.body&&_cleanObserver.observe(document.body,{subtree:true,childList:true});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeClean);else observeClean();
 }
@@ -882,7 +885,7 @@ var de = (() => {
   const shift = n => {const d=atMidnight(_ref);if(_p==='day')d.setDate(d.getDate()+n);else if(_p==='week')d.setDate(d.getDate()+n*7);else if(_p==='month')d.setMonth(d.getMonth()+n);else d.setFullYear(d.getFullYear()+n);_ref=d;refresh();};
   const setYear = y => {const n=Number(y);if(!isFinite(n))return;const d=atMidnight(_ref),day=d.getDate();d.setDate(1);d.setFullYear(n);d.setDate(Math.min(day,endOfMonth(d).getDate()));_ref=d;refresh();};
   const setRef = v => {_ref=atMidnight(v);refresh();};
-  const init = () => {_ref=atMidnight(new Date());refresh();};
+  const init = () => {_ref=atMidnight(new Date());syncControls();};
   return {set, range, fmt, shift, setYear, setRef, syncControls, init, period:()=>_p};
 })();
 
@@ -1160,13 +1163,22 @@ var state = (() => {
   const setLocCleaner = (id,value,opt) => { if(opt&&opt.auto)_locManualCleaners.delete(id);else _locManualCleaners.add(id);_locCleaners[id]=String(value||''); cleaningMemoSet(m=>{if(value&&!(opt&&opt.auto))m.cleaners[id]=String(value);else delete m.cleaners[id];}); renderLocationCleanerAssignments(); };
   const applyDefaultCleaner = value => { const ids=_selLocs.filter(id=>_db.locations.find(l=>l.id===id)?.type!=='kitchen');ids.forEach(id=>{_locManualCleaners.add(id);_locCleaners[id]=String(value||'');}); cleaningMemoSet(m=>{m.defaultCleaner=String(value||'');if(value)ids.forEach(id=>{m.cleaners[id]=String(value);});}); renderLocationCleanerAssignments(); };
   const allOk = id => {
-    _locChecks[id]=Object.fromEntries(CHK_ITEMS.map(k=>[k,true]));
-    renderLocationCleanerAssignments();
+    const c=_locChecks[id]||(_locChecks[id]=copyChecks());
+    const reset=CHK_ITEMS.every(k=>c[k]===true);
+    CHK_ITEMS.forEach(k=>{if(reset)c[k]=null;else if(c[k]!==false)c[k]=true;});
+    patchCleaningChecks([id]);
+  };
+  const bulkOk = clear => {
+    const ids=_selLocs.slice();
+    if(!ids.length)return;
+    for(const id of ids){const c=_locChecks[id]||(_locChecks[id]=copyChecks());
+      for(const k of CHK_ITEMS){if(clear){if(c[k]===true)c[k]=null;}else if(c[k]!==false)c[k]=true;}}
+    patchCleaningChecks(ids);
   };
   const getLocSlots = id => (_locSlots[id]||[]).slice();
   const toggleLocSlot = (id,s) => { const list=_locSlots[id]||(_locSlots[id]=[]),i=list.indexOf(s);if(i>=0)list.splice(i,1);else list.push(s);list.sort();renderLocationCleanerAssignments();const c=document.getElementById('sel-slot-count');if(c)c.textContent=_selSlots.length+' '+i18n.t('selected'); };
   const getLocChecks = id => copyChecks(_locChecks[id]);
-  const cycleLocCheck = (id,k) => { if(!_locChecks[id])_locChecks[id]=copyChecks();const v=_locChecks[id][k];_locChecks[id][k]=v===null?true:v===true?false:null;renderLocationCleanerAssignments(); };
+  const cycleLocCheck = (id,k) => { if(!_locChecks[id])_locChecks[id]=copyChecks();const v=_locChecks[id][k];_locChecks[id][k]=v===null?true:v===true?false:null;patchCleaningChecks([id]); };
   const getSlots = () => _selSlots;
   const toggleSlot = (s) => {
     const i=_selSlots.indexOf(s);
@@ -1212,7 +1224,7 @@ var state = (() => {
       el.value=name;
     });
   };
-  return { load, save, db, touchConfig, replaceRecords, upsertRecords, getLocs, toggleLoc, resetLocs, getLocCleaner, setLocCleaner, applyDefaultCleaner, allOk, applyPeopleMemo, getLocSlots, toggleLocSlot, getLocChecks, cycleLocCheck, getSlots, toggleSlot, resetSlots, resetSixs, getSixs, setSixs, populate };
+  return { load, save, db, touchConfig, replaceRecords, upsertRecords, getLocs, toggleLoc, resetLocs, getLocCleaner, setLocCleaner, applyDefaultCleaner, allOk, bulkOk, applyPeopleMemo, getLocSlots, toggleLocSlot, getLocChecks, cycleLocCheck, getSlots, toggleSlot, resetSlots, resetSixs, getSixs, setSixs, populate };
 })();
 
 /* ═══ API MODULE ═══ */
@@ -2095,6 +2107,7 @@ function renderRecordLocations(){
 function renderLocationCleanerAssignments(){
   const wrap=document.getElementById('loc-cleaner-map');if(!wrap)return;
   const selected=state.getLocs(), db=state.db();
+  renderCleaningBulkActions(selected.length);
   if(!selected.length){wrap.innerHTML=`<div class="loc-cleaner-empty">${esc(i18n.t('select-location-first'))}</div>`;return;}
   const names=[];
   names.push(...GCCleaningTeam.cleanerNames(db.cleaners,gv('r-date')||undefined));
@@ -2104,13 +2117,32 @@ function renderLocationCleanerAssignments(){
     const opts=['<option value="">'+esc(i18n.t('select'))+'</option>'].concat(locNames.map(n=>`<option value="${esc(n)}"${n===current?' selected':''}>${esc(n)}</option>`)).join('');
     const locSlots=state.getLocSlots(id),locChecks=state.getLocChecks(id);
     const slotChips=cleaningSlotOptions(db.slots).map(s=>`<button type="button" class="loc-rule-chip ${locSlots.includes(s)?'on':''}" onclick="state.toggleLocSlot('${esc(id)}','${esc(s)}')">${esc(s)}</button>`).join('');
-    const itemChips=CHK_ITEMS.map(k=>{const v=locChecks[k],cls=v===true?'pass':v===false?'fail':'';return `<button type="button" class="loc-rule-chip ${cls}" onclick="state.cycleLocCheck('${esc(id)}','${esc(k)}')">${CHK_ICONS[k]} ${esc(i18n.t('ci-'+k))} ${v===true?'✓':v===false?'✗':'—'}</button>`;}).join('');
+    const itemChips=CHK_ITEMS.map(k=>{const v=locChecks[k],cls=v===true?'pass':v===false?'fail':'';return `<button type="button" class="loc-rule-chip ${cls}" data-clean-check="${esc(k)}" aria-pressed="${v===true}" onclick="state.cycleLocCheck('${esc(id)}','${esc(k)}')">${CHK_ICONS[k]} ${esc(i18n.t('ci-'+k))} ${v===true?'✓':v===false?'✗':'—'}</button>`;}).join('');
     const allOk=CHK_ITEMS.every(k=>locChecks[k]===true),idle=!locSlots.length;
-    const okBtn=`<button type="button" class="loc-rule-chip loc-allok ${allOk?'pass':''}" onclick="state.allOk('${esc(id)}')">✅ ${esc(GCX.L('全部 OK','All OK','ល្អទាំងអស់'))}</button>`;
-    return `<div class="loc-cleaner-row loc-rule-card${idle?' loc-idle':''}"><div class="loc-rule-head"><span><button type="button" class="ct-link" data-ct-action="location" data-id="${esc(id)}">${cleaningLocIcon(loc)} ${esc(loc?GCCleaningTeam.locLabel(loc):id)} 👥</button>${idle?` <small class="loc-idle-tag">${esc(GCX.L('未選時段＝這次不存','No slot = skipped','គ្មានម៉ោង = រំលង'))}</small>`:''}</span><select class="fi" onchange="state.setLocCleaner('${esc(id)}',this.value)">${opts}</select></div><div class="loc-rule-block"><span class="loc-rule-label">⏰ ${esc(i18n.t('location-slots'))}</span><div class="loc-rule-chips">${slotChips}</div></div><div class="loc-rule-block"><span class="loc-rule-label">🔍 ${esc(i18n.t('location-items'))}</span><div class="loc-rule-chips">${okBtn}${itemChips}</div></div></div>`;
+    const okBtn=`<button type="button" class="loc-rule-chip loc-allok ${allOk?'pass':''}" onclick="state.allOk('${esc(id)}')">${allOk?'↶ '+esc(GCX.L('取消 OK','Clear OK','ដកការបញ្ជាក់')):'✅ '+esc(GCX.L('全部 OK','All OK','ល្អទាំងអស់'))}</button>`;
+    return `<div class="loc-cleaner-row loc-rule-card${idle?' loc-idle':''}" data-clean-area="${esc(id)}"><div class="loc-rule-head"><span><button type="button" class="ct-link" data-ct-action="location" data-id="${esc(id)}">${cleaningLocIcon(loc)} ${esc(loc?GCCleaningTeam.locLabel(loc):id)} 👥</button>${idle?` <small class="loc-idle-tag">${esc(GCX.L('未選時段＝這次不存','No slot = skipped','គ្មានម៉ោង = រំលង'))}</small>`:''}</span><select class="fi" onchange="state.setLocCleaner('${esc(id)}',this.value)">${opts}</select></div><div class="loc-rule-block"><span class="loc-rule-label">⏰ ${esc(i18n.t('location-slots'))}</span><div class="loc-rule-chips">${slotChips}</div></div><div class="loc-rule-block"><span class="loc-rule-label">🔍 ${esc(i18n.t('location-items'))}</span><div class="loc-rule-chips">${okBtn}${itemChips}</div></div></div>`;
   }).join('');
 }
 
+function renderCleaningBulkActions(count){
+  const el=document.getElementById('clean-bulk-actions');if(!el)return;
+  const lang=i18n.get(),sig=lang+'|'+count;if(el.dataset.sig===sig)return;el.dataset.sig=sig;
+  el.innerHTML='<button type="button" class="btn bp" style="flex:1;min-height:46px;font-size:16px;background:#15803d;color:#fff;border:2px solid #166534" '+(!count?'disabled':'')+' onclick="state.bulkOk(false)">✅ '+esc(GCX.L('所有地區 OK','All areas OK','គ្រប់តំបន់ល្អ'))+' ('+count+')</button><button type="button" class="btn bo" style="flex:1;min-height:46px;font-size:15px;border:2px solid var(--bdr)" '+(!count?'disabled':'')+' onclick="state.bulkOk(true)">↶ '+esc(GCX.L('取消全部 OK','Clear all OK','ដកការបញ្ជាក់ទាំងអស់'))+'</button>';
+}
+function patchCleaningChecks(ids){
+  const wanted=new Set(ids),wrap=document.getElementById('loc-cleaner-map');if(!wrap)return;
+  wrap.querySelectorAll('[data-clean-area]').forEach(card=>{
+    const id=card.dataset.cleanArea;if(!wanted.has(id))return;
+    const checks=state.getLocChecks(id);
+    card.querySelectorAll('[data-clean-check]').forEach(btn=>{
+      const k=btn.dataset.cleanCheck,v=checks[k],pass=v===true,fail=v===false;
+      btn.classList.toggle('pass',pass);btn.classList.toggle('fail',fail);btn.setAttribute('aria-pressed',String(pass));
+      const label=CHK_ICONS[k]+' '+i18n.t('ci-'+k)+' '+(pass?'✓':fail?'✗':'—');if(btn.textContent!==label)btn.textContent=label;
+    });
+    const all=CHK_ITEMS.every(k=>checks[k]===true),b=card.querySelector('.loc-allok');
+    if(b){b.classList.toggle('pass',all);const t=all?'↶ '+GCX.L('取消 OK','Clear OK','ដកការបញ្ជាក់'):'✅ '+GCX.L('全部 OK','All OK','ល្អទាំងអស់');if(b.textContent!==t)b.textContent=t;}
+  });
+}
 function renderSlots(){
   const wrap=document.getElementById('slots-wrap');if(!wrap)return;
   const slots=cleaningSlotOptions(state.db().slots);
