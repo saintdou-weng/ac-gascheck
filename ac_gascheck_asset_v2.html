@@ -658,6 +658,8 @@ const CAT_LABEL={office_furniture:['辦公家具','Office furniture','គ្រ�
 function catCode(v){const s=String(v==null?'':v).trim();if(!s)return'';if(CAT_LABEL[s])return s;const x=s.toLowerCase();for(const k in CAT_LABEL){if(CAT_LABEL[k].some(l=>l.toLowerCase()===x))return k;}
   if(/廚房|kitchen|stove|爐|鍋|wok|rice cooker|電鍋/.test(x))return'kitchen_equipment';if(/食堂桌|食堂椅|canteen table|canteen chair/.test(x))return'canteen_furniture';if(/食堂|canteen/.test(x))return'canteen_equipment';if(/清潔耗材|洗潔|漂白|垃圾袋|cleaning supply|detergent|bleach|tissue/.test(x))return'cleaning_supply';if(/清潔工具|拖把|掃把|刷|cleaning tool|mop|broom/.test(x))return'cleaning_tool';if(/鐵櫃|文件櫃|metal cabinet/.test(x))return'metal_cabinet';if(/宿舍家具|dorm furniture/.test(x))return'dorm_furniture';if(/宿舍家電|dorm appliance/.test(x))return'dorm_appliance';
   if(/辦公家電|office appliance|appliance|machine/.test(x))return'office_appliance';if(/辦公家具|office furniture|^furniture$/.test(x))return'office_furniture';if(/車輛|vehicle/.test(x))return'vehicle';if(/其他|other/.test(x))return'other';return s;}
+/* 2026-12-10：資料寫成「中文 (English)」或「203房」，英文／柬文模式只顯示英文那段（只改畫面，不改資料） */
+function bv(v){const s=String(v==null?'':v);const lg=(typeof lang!=='undefined'&&lang)||localStorage.getItem('gc_lang')||'zh';if(lg==='zh'||!/[\u4e00-\u9fff]/.test(s))return v;let m=s.match(/^(.*?[\u4e00-\u9fff].*?)\s*[（(]([^)）]*[A-Za-z][^)）]*)[)）]\s*$/);if(m)return m[2].trim();m=s.match(/^(\d+)\s*房$/);if(m)return (lg==='km'?'បន្ទប់ ':'Room ')+m[1];if(/^[（(]?未標示[)）]?$/.test(s))return lg==='km'?'(មិនបានបិទស្លាក)':'(not labelled)';return v}
 function catLabel(v){const c=catCode(v);const t=CAT_LABEL[c];return t?L(t[0],t[1],t[2]):String(v||'—');}
 const ST_KEYS=['active','standby','repair','disposed','lent'];
 const ST_LABEL={active:['使用中','In use','កំពុងប្រើ'],standby:['備用','Standby','បម្រុង'],repair:['維修中','Under repair','កំពុងជួសជុល'],disposed:['已報廢','Disposed','ជម្រះចោល'],lent:['外借','Lent out','ឱ្យខ្ចី']};
@@ -937,13 +939,13 @@ function renderTable(list){
   tb.innerHTML=list.map(a=>`<tr>
     <td>${pcell(a.code)}</td>
     <td class="tc">${esc(a.code)}</td>
-    <td><div class="tn">${esc(a.name)}</div><div class="ts">${esc(catLabel(a.category))}</div></td>
-    <td class="tm">${esc(a.brand||'—')}<div class="ts">${esc(a.model||'')}</div></td>
-    <td class="tm">${esc(a.color||'—')}<div class="ts">${esc(a.size||'')}</div></td>
+    <td><div class="tn">${esc(bv(a.name))}</div><div class="ts">${esc(catLabel(a.category))}</div></td>
+    <td class="tm">${esc(bv(a.brand||'—'))}<div class="ts">${esc(bv(a.model||''))}</div></td>
+    <td class="tm">${esc(bv(a.color||'—'))}<div class="ts">${esc(bv(a.size||''))}</div></td>
     <td style="text-align:center">${esc(a.qty||1)}<div class="ts">${esc(a.unit||'pcs')}</div></td>
     <td class="tm">${a.unitPrice?'$'+numText(a.unitPrice):'—'}</td>
     <td>${zbadge(a.zone)}</td>
-    <td class="tm">${esc(a.location||'—')}</td>
+    <td class="tm">${esc(bv(a.location||'—'))}</td>
     <td class="tm">${esc(a.user||'—')}</td>
     <td>${sbadge(a.status)}${assetOpenRequests(a).length?' <span class="asset-req-chip" title="'+esc(L('等待 Paul 核可','Waiting for Paul','រង់ចាំ Paul'))+'">⏳</span>':''}</td>
     <td><div class="tactn">${rowActions(a)}</div></td>
