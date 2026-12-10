@@ -1409,7 +1409,10 @@ window.updateRecord = updateRecord;
     return true;
   }
   /* 2026-11-22：畫完鑰匙清單後通知物品頁（gc-item-page）更新手機清單與開著的物品頁 */
-  function renderMasterList(){renderMasterList0();if(window.__keyIpAfterRender)try{window.__keyIpAfterRender();}catch(e){if(window.console)console.warn('key ip',e);}}
+  function keyPhotoPanel(){try{const body=document.getElementById('km-master-body');if(!body)return;const card=body.closest('.card');if(!card)return;let box=document.getElementById('keyPhotoPanel');if(!box){box=document.createElement('div');box.id='keyPhotoPanel';card.parentNode.insertBefore(box,card);}
+    if(!window.VRTPhotoPanel){keyPhotoPanel.n=(keyPhotoPanel.n||0)+1;if(keyPhotoPanel.n<20)setTimeout(keyPhotoPanel,800);return;}
+    VRTPhotoPanel.render(box,{title:'🔑 '+tx('鑰匙照片','Key photos','រូបថតសោ'),items:masters().map(m=>({id:m.id,label:m.key_no||m.id,name:m.key_name||'',photos:(Array.isArray(m.photos)?m.photos.filter(Boolean):[]).map(keyPhotoSrc),at:m.updatedAt||''})),open:id=>{try{keyMasterOpen(id)}catch(e){}},L:(z,e,k)=>tx(z,e,k)});}catch(err){if(window.console)console.warn('key photo panel',err);}}
+  function renderMasterList(){renderMasterList0();keyPhotoPanel();if(window.__keyIpAfterRender)try{window.__keyIpAfterRender();}catch(e){if(window.console)console.warn('key ip',e);}}
   function renderMasterList0(){
     const body=document.getElementById('km-master-body');if(!body)return;keyCompactAttach(body);
     const list=masterListView();
@@ -1919,5 +1922,6 @@ function keyMergeImport(cur,rows){
 .stat-grid,.stats-grid{display:flex!important;gap:6px!important;overflow-x:auto;margin-bottom:8px!important}.stat-card{flex:1 0 auto;min-width:96px;padding:6px 8px!important;text-align:left!important}.stat-card .stat-num,.stat-card .stat-value{font-size:1.25rem!important;display:inline!important;margin-right:4px}.stat-card .stat-label{font-size:.75rem!important;display:inline!important}
 .stat-card::before{height:3px!important}
 </style>
+<script src="./vrt-photo-panel-v1.js?v=20261210.3"></script>
 </body>
 </html>
