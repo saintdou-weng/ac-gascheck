@@ -290,6 +290,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
 <script src="./gascheck-core.js?v=20261202dg5"></script>
 <script src="https://saintdou-weng.github.io/ac-ga-exp/shared/item-links.js?v=20261127a"></script>
 <script src="./gc-period-table.js?v=20261126a"></script>
+<script src="./vrt-photo-panel-v1.js?v=20261210.1"></script>
 <script src="./ac-holidays.js?v=20261117m"></script>
 <script src="./ac-tg-chart.js?v=20261106d"></script>
 <script src="./gc-import-hub.js?v=20261022a"></script>
@@ -341,6 +342,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <button class="btn-sm btn-clear" onclick="clearAllData()" id="btn-clear">🗑 <span data-t="clearAll">清除全部</span></button>
   </div>
   <div id="asset-load-status" role="status" style="padding:10px;font-weight:700">讀取清冊…</div>
+  <div id="assetPhotoPanel" style="padding:0 10px"></div>
   <div id="asset-repair-notice" hidden></div>
   <div class="stats" id="stats-bar"></div>
   <div id="asset-filter-notice" hidden></div><div id="asset-linked-chart"></div>
@@ -719,6 +721,8 @@ function parseDateAny(v){if(typeof GC!=='undefined'&&typeof GC.parseDate==='func
 // ════════════════════════════════
 // CLOUD（共用核心智慧同步；本頁不再有 PIN／角色）
 // ════════════════════════════════
+/* 2026-12-10 Paul：像 PSJHR 員工照片，直接看資產有幾個有照片、幾個沒有，點開補照片 */
+function assetPhotoPanel(){try{if(!window.VRTPhotoPanel||!assetReady)return;VRTPhotoPanel.render(document.getElementById('assetPhotoPanel'),{title:'🏷️ '+L('資產照片','Asset photos','រូបថតទ្រព្យ'),items:assets.map(a=>{const v=assetPhotoValue(photos[a.code])||assetPhotoValue(a.photos)||assetPhotoValue(shPh(a));return {id:a.code,name:a.name||'',photos:v?[v]:[],at:a.updatedAt||''};}),open:code=>openDetail(code),L:L});}catch(err){console.warn('asset photo panel',err);}}
 function assetPhotoValue(v){
   if(Array.isArray(v))return typeof v[0]==='string'?v[0]:'';
   return typeof v==='string'?v:'';
@@ -896,7 +900,7 @@ function render(){
   const status=document.getElementById('asset-load-status');if(status){status.hidden=assetReady&&!assetPreview;status.textContent=assetPreview?L('顯示上次快取，背景讀取正式資料…','Showing cached view; loading records…','បង្ហាញទិន្នន័យចាស់ កំពុងអានទិន្នន័យ') : L('正在讀取本機清冊…','Loading local register…','កំពុងអានបញ្ជីទ្រព្យ');}
   if(!assetReady&&!assetPreview){document.querySelectorAll('.zcnt').forEach(e=>e.textContent='…');const count=document.getElementById('cnt');if(count)count.textContent='…';return;}
   const el=document.getElementById('cnt');if(el)el.textContent=list.length;
-  updateZone();renderStats();if(matchMedia('(max-width:768px)').matches){const tb=document.getElementById('tbod');if(tb&&tb.childElementCount)tb.replaceChildren();renderCards(list);}else{const cg=document.getElementById('cgrid');if(cg&&cg.childElementCount)cg.replaceChildren();renderTable(list);}
+  updateZone();renderStats();assetPhotoPanel();if(matchMedia('(max-width:768px)').matches){const tb=document.getElementById('tbod');if(tb&&tb.childElementCount)tb.replaceChildren();renderCards(list);}else{const cg=document.getElementById('cgrid');if(cg&&cg.childElementCount)cg.replaceChildren();renderTable(list);}
   const fm=document.getElementById('m-form');if(fm&&!fm.classList.contains('hidden')&&!editCode)upCP();
   if(typeof window.renderAssetInlineAnalysis==='function')window.renderAssetInlineAnalysis();
   cacheAssetView();
