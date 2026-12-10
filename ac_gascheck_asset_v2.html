@@ -722,7 +722,7 @@ function parseDateAny(v){if(typeof GC!=='undefined'&&typeof GC.parseDate==='func
 // CLOUD（共用核心智慧同步；本頁不再有 PIN／角色）
 // ════════════════════════════════
 /* 2026-12-10 Paul：像 PSJHR 員工照片，直接看資產有幾個有照片、幾個沒有，點開補照片 */
-function assetPhotoPanel(){try{if(!window.VRTPhotoPanel||!assetReady)return;VRTPhotoPanel.render(document.getElementById('assetPhotoPanel'),{title:'🏷️ '+L('資產照片','Asset photos','រូបថតទ្រព្យ'),items:assets.map(a=>{const v=assetPhotoValue(photos[a.code])||assetPhotoValue(a.photos)||assetPhotoValue(shPh(a));return {id:a.code,name:a.name||'',photos:v?[v]:[],at:a.updatedAt||''};}),open:code=>openDetail(code),L:L});}catch(err){console.warn('asset photo panel',err);}}
+function assetPhotoPanel(){try{if(!assetReady)return;if(!window.VRTPhotoPanel){assetPhotoPanel.n=(assetPhotoPanel.n||0)+1;if(assetPhotoPanel.n<20)setTimeout(assetPhotoPanel,800);return;}VRTPhotoPanel.render(document.getElementById('assetPhotoPanel'),{title:'🏷️ '+L('資產照片','Asset photos','រូបថតទ្រព្យ'),items:assets.map(a=>{const v=assetPhotoValue(photos[a.code])||assetPhotoValue(a.photos)||assetPhotoValue(shPh(a));return {id:a.code,name:a.name||'',photos:v?[v]:[],at:a.updatedAt||''};}),open:code=>openDetail(code),L:L});}catch(err){console.warn('asset photo panel',err);}}
 function assetPhotoValue(v){
   if(Array.isArray(v))return typeof v[0]==='string'?v[0]:'';
   return typeof v==='string'?v:'';
