@@ -2399,7 +2399,8 @@ function gcPaperRows(lines,options){
   }
   return out;
 }
-function scanGCPhoto(camera){
+async function scanGCPhoto(camera){
+  const L=(zh,en,km)=>LANG==='en'?en:LANG==='km'?(km||en):zh;
   const S=window.VRTLogScan;if(!S){toast('Scanner unavailable / 掃描模組未載入','err');return;}
   const zones=getZ().filter(z=>z.on);
   const fields=[
@@ -2410,7 +2411,7 @@ function scanGCPhoto(camera){
     {key:'h',label:'Humidity %',alias:['Humidity'],type:'number'},
     {key:'checker',label:'Inspector / 檢查人',alias:['Inspector'],type:'text'}
   ];
-  return S.open({L,title:'Temperature & humidity / 溫濕度辨識',fields,identities:['d'],detailKeys:['t','h'],rotatePaper:true,parseRows:gcPaperRows,
+  try{return await S.open({L,title:'Temperature & humidity / 溫濕度辨識',fields,identities:['d'],detailKeys:['t','h'],rotatePaper:true,parseRows:gcPaperRows,
     carry:['z','d','checker'],blank:()=>({p:'morning'}),prepare:r=>[r],
     hasData:r=>r.t!==''||r.h!=='',
     normalize:r=>({...r,d:S.date(r.d),t:r.t===''?'':Number(r.t),h:r.h===''?'':Number(r.h)}),
@@ -2426,7 +2427,7 @@ function scanGCPhoto(camera){
         if(typeof GC!=='undefined'&&GC.sync&&GC.sync.schedule)GC.sync.schedule('temperature','paper_import',250);else gasBulkSync(added);}
       toast('Added / 新增 '+added.length+' · Skipped / 跳過 '+skipped,'ok');
     }
-  },camera);
+  },camera);}catch(e){toast('Scan failed / 掃描失敗: '+e.message,'err');}
 }
 
 async function importXL(evt){
