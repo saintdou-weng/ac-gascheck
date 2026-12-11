@@ -270,6 +270,7 @@ tbody tr:hover{background:var(--bg);}
   .temp-overview-bar .period-pick,.temp-overview-bar .period-step,.temp-overview-bar .btn,.temp-overview-bar .pbtn{height:36px!important;min-height:36px!important;font-size:13px}
 }
 </style>
+<script src="../ac-ga-exp/shared/vrt-log-scan.js?v=20261211.3" defer></script>
 </head>
 <body>
 <!-- HEADER -->
@@ -337,6 +338,10 @@ tbody tr:hover{background:var(--bg);}
       <button class="pbtn on" id="rbam" onclick="setRP('morning')">早上</button>
       <button class="pbtn" id="rbpm" onclick="setRP('afternoon')">下午</button>
     </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;width:100%">
+<button class="btn bg" type="button" onclick="scanGCPhoto(true)">📷 Scan with camera / 拍照辨識</button>
+<button class="btn bg" type="button" onclick="scanGCPhoto(false)">📄 Excel / PDF / Image</button>
+</div>
     <div class="rec-weather"><span class="clbl" id="i-rec-weather">🌤️ 天氣 Weather</span><div id="rec-wx"></div></div>
     <input type="text" id="rec-checker" style="width:150px" placeholder="檢查人">
     <input type="text" id="rec-note" style="width:180px" placeholder="備註（可選）">
@@ -2375,6 +2380,55 @@ function mergeTempSmartImport(current,incoming){
   if(zonesChanged)setZ(zones);
   return compactTempRecords((current||[]).concat(rows));
 }
+
+function gcPaperRows(lines,options){
+  const S=window.VRTLogScan,out=[],str=v=>String(v??'').trim().normalize('NFKC');
+  const number=(v,max)=>{const q=str(v).replace(/[%°℃]/g,'').trim();return /^\d{1,3}(?:\.\d+)?$/.test(q)&&Number(q)<=max?Number(q):'';};
+  let head=-1,cols=[];
+  for(let i=0;i<Math.min(35,lines.length);i++){
+    const cells=lines[i],d=cells.findIndex(c=>/^(date|日期|កាលបរិច្ឆេទ)$/i.test(str(c.value))),ts=[],hs=[];
+    cells.forEach((c,j)=>{if(/temperature|\btemp\b|溫度/i.test(str(c.value)))ts.push(j);if(/humidity|\bhum\b|濕度/i.test(str(c.value)))hs.push(j);});
+    if(d>=0&&ts.length>=2&&hs.length>=2){head=i;cols=[d,ts[0],hs[0],ts[1],hs[1]];break;}
+  }
+  if(head<0)return out;
+  const hc=lines[head],bounds=hc.map((c,i)=>i?(c.x+hc[i-1].right)/2:-Infinity);
+  for(const cells of lines.slice(head+1)){
+    const v=cols.map(j=>options.positioned?cells.filter(c=>(c.x+c.right)/2>=bounds[j]&&(c.x+c.right)/2<(bounds[j+1]??Infinity)).map(c=>c.value).join(' '):cells[j]?.value);
+    const d=S.date(v[0]);if(!d)continue;
+    for(const [p,t,h] of [['morning',number(v[1],60),number(v[2],100)],['afternoon',number(v[3],60),number(v[4],100)]])if(t!==''||h!=='')out.push({d,p,t,h});
+  }
+  return out;
+}
+function scanGCPhoto(camera){
+  const S=window.VRTLogScan;if(!S){toast('Scanner unavailable / 掃描模組未載入','err');return;}
+  const zones=getZ().filter(z=>z.on);
+  const fields=[
+    {key:'d',label:'Date / 日期',alias:['Date'],type:'date'},
+    {key:'z',label:'Zone / 區域',alias:['Zone'],options:zones.map(z=>[String(z.id),znm(z)])},
+    {key:'p',label:'Period / 時段',alias:['Period'],options:[['morning','Morning / 上午'],['afternoon','Afternoon / 下午']]},
+    {key:'t',label:'Temperature °C',alias:['Temperature'],type:'number'},
+    {key:'h',label:'Humidity %',alias:['Humidity'],type:'number'},
+    {key:'checker',label:'Inspector / 檢查人',alias:['Inspector'],type:'text'}
+  ];
+  return S.open({L,title:'Temperature & humidity / 溫濕度辨識',fields,identities:['d'],detailKeys:['t','h'],rotatePaper:true,parseRows:gcPaperRows,
+    carry:['z','d','checker'],blank:()=>({p:'morning'}),prepare:r=>[r],
+    hasData:r=>r.t!==''||r.h!=='',
+    normalize:r=>({...r,d:S.date(r.d),t:r.t===''?'':Number(r.t),h:r.h===''?'':Number(r.h)}),
+    valid:r=>!!r.d&&r.d<=today()&&zones.some(z=>String(z.id)===r.z)&&['morning','afternoon'].includes(r.p)&&(r.t!==''||r.h!=='')&&(r.t===''||Number.isFinite(r.t)&&r.t>=0&&r.t<=60)&&(r.h===''||Number.isFinite(r.h)&&r.h>=0&&r.h<=100),
+    invalid:'Check date, zone, period and readings. No future dates. / 請核對日期、區域、時段及數值。',
+    commit:async(batch,file)=>{
+      const current=getR(),seen=new Set(getRAll().map(tempRecordKey)),added=[];let skipped=0;
+      for(const {row:r} of batch){
+        const now=_localTS(),record={...r,id:'r'+Date.now()+Math.random().toString(36).slice(2,9),ts:now,updatedAt:now,note:'Reviewed paper import: '+file};
+        const key=tempRecordKey(record);if(!key||seen.has(key)){skipped++;continue;}seen.add(key);added.push(record);
+      }
+      if(added.length){setR(current.concat(added));renderAll();updBadge();
+        if(typeof GC!=='undefined'&&GC.sync&&GC.sync.schedule)GC.sync.schedule('temperature','paper_import',250);else gasBulkSync(added);}
+      toast('Added / 新增 '+added.length+' · Skipped / 跳過 '+skipped,'ok');
+    }
+  },camera);
+}
+
 async function importXL(evt){
   const input=evt.target,file=input.files[0];if(!file)return;input.value='';
   const log=document.getElementById('imp-log');log.style.display='block';log.textContent=T('imp_reading');
