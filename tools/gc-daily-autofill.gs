@@ -255,3 +255,8 @@ function gcDailyAutofillDiagTemp(){
   var out={raw:raw.length,rows:rows.length,zonesWanted:zones,zoneCounts:zc,periodCounts:pc,firstDate:dates[0]||'',lastDate:dates[dates.length-1]||'',keys:keys};
   Logger.log(JSON.stringify(out));return out;
 }
+/** 開啟：設定 GC_DAILY_AUTOFILL_ENABLED=yes 並建立每 15 分鐘觸發條件（重複執行不會多建）。 */
+function gcDailyAutofillEnable(){
+  PropertiesService.getScriptProperties().setProperty('GC_DAILY_AUTOFILL_ENABLED','yes');
+  var r=gcDailyAutofillInstall();Logger.log('enabled=yes '+r);return r;
+}
