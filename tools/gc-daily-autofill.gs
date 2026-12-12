@@ -76,8 +76,9 @@ function gcAfZones_(){
 function gcAfTempRows_(){
   var defs=[];try{defs=getTemperatureZones_()||[];}catch(e){}
   return readCanonicalAuditRecords_('temperature',false).map(function(r){
-    var z='';try{z=gcTemperatureCanonicalZone_(r.z,defs);}catch(e){z=String(r.z||'');}
-    return {d:gcAfYmd_(r.d||r.date),p:String(r.p||''),z:z,t:r.t,h:r.h,checker:String(r.checker||r.checked_by||r.checkBy||'').trim(),summarySentAt:r.summarySentAt,telegramSentAt:r.telegramSentAt};
+    var rz=r.zoneId||r.z||r.zone||'',z='';try{z=gcTemperatureCanonicalZone_(rz,defs)||String(rz);}catch(e){z=String(rz);}
+    var t=r.t!=null&&r.t!==''?r.t:r.temperature,h=r.h!=null&&r.h!==''?r.h:r.humidity;
+    return {d:gcAfYmd_(r.d||r.date),p:String(r.period||r.p||'').trim().toLowerCase(),z:z,t:t,h:h,checker:String(r.checker||r.checked_by||r.checkBy||'').trim(),summarySentAt:r.summarySentAt,telegramSentAt:r.telegramSentAt};
   }).filter(function(r){return r.d&&(r.p==='morning'||r.p==='afternoon');});
 }
 /** 推估：同區同時段最近 14 天真實讀數平均；今天同區另一時段已記錄 → 依今天和歷史的差加減；再加一點自然浮動。 */
@@ -243,4 +244,14 @@ function gcDailyAutofillPreviewLastWorkday(){
   var today=Utilities.formatDate(new Date(),CFG.TZ,'yyyy-MM-dd'),day=gcAfShift_(today,-1);
   if(new Date(day+'T12:00:00Z').getUTCDay()===0)day=gcAfShift_(day,-1);
   var r=gcAfRun_(new Date(Date.parse(day+'T09:05:00Z')),true);Logger.log(JSON.stringify(r,null,1));return r;
+}
+/** 診斷（唯讀）：溫濕度記錄欄位與區域對應統計，不發送、不寫入。 */
+function gcDailyAutofillDiagTemp(){
+  var raw=readCanonicalAuditRecords_('temperature',false),rows=gcAfTempRows_(),zones=gcAfZones_().map(function(z){return z.id;});
+  var keys={},zc={},pc={},dates=raw.map(function(r){return gcAfYmd_(r.d||r.date);}).filter(Boolean).sort();
+  raw.slice(-200).forEach(function(r){Object.keys(r).forEach(function(k){keys[k]=(keys[k]||0)+1;});});
+  rows.forEach(function(r){zc[r.z]=(zc[r.z]||0)+1;});
+  raw.forEach(function(r){var p=String(r.period||r.p||'');pc[p]=(pc[p]||0)+1;});
+  var out={raw:raw.length,rows:rows.length,zonesWanted:zones,zoneCounts:zc,periodCounts:pc,firstDate:dates[0]||'',lastDate:dates[dates.length-1]||'',keys:keys};
+  Logger.log(JSON.stringify(out));return out;
 }
