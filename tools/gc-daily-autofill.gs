@@ -22,7 +22,10 @@ var GC_AF_ZONES=[
 var GC_AF_CHK=['smell','light','floor','door','corner','ceiling'];
 var GC_AF_CHK_ICON={smell:'👃',light:'💡',floor:'🧹',door:'🚪',corner:'📐',ceiling:'🏠'};
 
-function gcAfLb_(zh,en){return zh===en?zh:zh+'/'+en;}
+/* 語言：Script Property GC_AUTOFILL_LANG（zh／en／km／multi），預設 km＝英柬雙語，跟群組裡同仁發的摘要一樣。 */
+var GC_AF_LANG_=null;
+function gcAfLang_(){if(GC_AF_LANG_)return GC_AF_LANG_;var v='';try{v=PropertiesService.getScriptProperties().getProperty('GC_AUTOFILL_LANG')||'';}catch(e){}v=String(v).toLowerCase();GC_AF_LANG_=/^(zh|en|km|multi)$/.test(v)?v:'km';return GC_AF_LANG_;}
+function gcAfLb_(zh,en,km){var l=gcAfLang_();if(l==='zh')return zh;if(l==='en')return en;if(l==='km')return !km||km===en?en:en+'/'+km;return zh===en?zh:zh+'/'+en;}
 function gcAfEsc_(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function gcAfYmd_(v){
   if(v instanceof Date&&!isNaN(v.getTime()))return Utilities.formatDate(v,CFG.TZ,'yyyy-MM-dd');
@@ -113,26 +116,26 @@ function gcAfTempBuild_(day,opt){
   var temps=view.map(function(r){return Number(r.t);}).filter(isFinite),hums=view.map(function(r){return Number(r.h);}).filter(isFinite);
   var bad=view.filter(gcAfTAnom_),exp=zones.length*2,got=view.length,missing=exp-got,checkers=[];
   real.forEach(function(r){if(r.checker&&checkers.indexOf(r.checker)<0)checkers.push(r.checker);});
-  var txt=gcAfHead_('🌡️',gcAfLb_('溫濕度','Temperature & Humidity'),day,'⏱ AM 08:00–09:00 → PM 15:30–16:30');
-  if(est.length)txt+='\n'+GC_AF_EST+'\n≈ '+gcAfLb_('推估','Estimated')+' <b>'+est.length+'/'+exp+'</b> · '+gcAfLb_('依近 14 天平均與今天讀數加減','from 14-day average adjusted by today');
-  if(!view.length)return {text:txt+'\n'+gcAfVerdict_('warn',gcAfLb_('沒有歷史讀數，無法推估','No history to estimate from')),real:real,est:est,sentBefore:sentBefore,canSend:false};
-  txt+='\n'+gcAfVerdict_(bad.length?'bad':missing?'warn':'ok',bad.length?gcAfLb_(bad.length+' 筆超標',bad.length+' out of range'):missing?gcAfLb_(missing+' 筆還沒記',missing+' not recorded yet'):gcAfLb_('全部在範圍內','All in range'));
+  var txt=gcAfHead_('🌡️',gcAfLb_('溫濕度','Temperature & Humidity','សីតុណ្ហភាព និងសំណើម'),day,'⏱ AM 08:00–09:00 → PM 15:30–16:30');
+  if(est.length)txt+='\n'+GC_AF_EST+'\n≈ '+gcAfLb_('推估','Estimated','ការប៉ាន់ស្មាន')+' <b>'+est.length+'/'+exp+'</b> · '+gcAfLb_('依近 14 天平均與今天讀數加減','from 14-day average adjusted by today','ពីមធ្យម 14 ថ្ងៃ កែតាមការអានថ្ងៃនេះ');
+  if(!view.length)return {text:txt+'\n'+gcAfVerdict_('warn',gcAfLb_('沒有歷史讀數，無法推估','No history to estimate from','គ្មានទិន្នន័យចាស់ដើម្បីប៉ាន់ស្មាន')),real:real,est:est,sentBefore:sentBefore,canSend:false};
+  txt+='\n'+gcAfVerdict_(bad.length?'bad':missing?'warn':'ok',bad.length?gcAfLb_(bad.length+' 筆超標',bad.length+' out of range',bad.length+' ហួសកំណត់'):missing?gcAfLb_(missing+' 筆還沒記',missing+' not recorded yet',missing+' មិនទាន់កត់ត្រា'):gcAfLb_('全部在範圍內','All in range','ទាំងអស់ក្នុងកំណត់'));
   var nb=Math.round(got/exp*10),bar='';for(var i=0;i<10;i++)bar+=i<nb?'🟦':'⬜';
-  txt+='\n'+bar+' '+gcAfLb_('已記錄','recorded')+' <b>'+got+'/'+exp+'</b>'+(bad.length?'':' · ✅ '+gcAfLb_('都在範圍內','all in range'));
+  txt+='\n'+bar+' '+gcAfLb_('已記錄','recorded','បានកត់ត្រា')+' <b>'+got+'/'+exp+'</b>'+(bad.length?'':' · ✅ '+gcAfLb_('都在範圍內','all in range','ទាំងអស់ក្នុងកំណត់'));
   var vIn=view.length-bad.length;
-  txt+='\n✅ '+gcAfLb_('讀數','Readings')+' '+view.length+'＝'+gcAfLb_('在範圍內','in range')+' '+vIn+'＋'+gcAfLb_('超標','out of range')+' '+bad.length+' · '+gcAfLb_('已核對正確','verified');
-  txt+='\n'+gcAfKpis_([['🏭',gcAfLb_('區域','Zones'),zones.length],['🧾',gcAfLb_('讀數','Readings'),view.length],['⏱',gcAfLb_('時段','Slots'),'AM+PM']]);
-  txt+='\n'+gcAfKpis_([['🌡',gcAfLb_('溫度','Temp'),gcAfTRange_(temps,'°C')],['💧',gcAfLb_('濕度','Humidity'),gcAfTRange_(hums,'%')]]);
+  txt+='\n✅ '+gcAfLb_('讀數','Readings','ការអាន')+' '+view.length+'＝'+gcAfLb_('在範圍內','in range','ក្នុងកំណត់')+' '+vIn+'＋'+gcAfLb_('超標','out of range','ហួសកំណត់')+' '+bad.length+' · '+gcAfLb_('已核對正確','verified','បានផ្ទៀងផ្ទាត់');
+  txt+='\n'+gcAfKpis_([['🏭',gcAfLb_('區域','Zones','តំបន់'),zones.length],['🧾',gcAfLb_('讀數','Readings','ការអាន'),view.length],['⏱',gcAfLb_('時段','Slots','ពេល'),'AM+PM']]);
+  txt+='\n'+gcAfKpis_([['🌡',gcAfLb_('溫度','Temp','សីតុណ្ហភាព'),gcAfTRange_(temps,'°C')],['💧',gcAfLb_('濕度','Humidity','សំណើម'),gcAfTRange_(hums,'%')]]);
   if(checkers.length)txt+='\n👤 '+gcAfEsc_(checkers.slice(0,4).join(', '));
-  txt+='\n📆 <b>'+gcAfLb_('本月累計','Month to date')+'</b> · 🧾 '+month.length+' · ⚠️ '+month.filter(gcAfTAnom_).length+(est.length?' ('+gcAfLb_('不含推估','excl. estimates')+')':'');
-  txt+=gcAfSec_('🏭',gcAfLb_('區域','Zones'));
+  txt+='\n📆 <b>'+gcAfLb_('本月累計','Month to date','សរុបខែនេះ')+'</b> · 🧾 '+month.length+' · ⚠️ '+month.filter(gcAfTAnom_).length+(est.length?' ('+gcAfLb_('不含推估','excl. estimates','មិនរាប់ការប៉ាន់ស្មាន')+')':'');
+  txt+=gcAfSec_('🏭',gcAfLb_('區域','Zones','តំបន់'));
   zones.forEach(function(z){
     var am=view.filter(function(r){return r.z===z.id&&r.p==='morning';})[0],pm=view.filter(function(r){return r.z===z.id&&r.p==='afternoon';})[0];
-    txt+='\n• <b>'+gcAfEsc_(z.en+' / '+z.zh)+'</b> · AM '+gcAfTRead_(am)+' → PM '+gcAfTRead_(pm);
+    txt+='\n• <b>'+gcAfEsc_(gcAfLang_()==='zh'?z.zh:gcAfLang_()==='multi'?z.en+' / '+z.zh:z.en)+'</b> · AM '+gcAfTRead_(am)+' → PM '+gcAfTRead_(pm);
   });
-  if(bad.length){txt+=gcAfSec_('⚠️',gcAfLb_('超標','Out of range'));bad.slice(0,8).forEach(function(r){var z=zones.filter(function(x){return x.id===r.z;})[0];txt+='\n• '+(r.p==='morning'?'AM':'PM')+' · <b>'+gcAfEsc_(z?z.en:r.z)+'</b> · '+gcAfTRead_(r).replace('⚠️','');});}
-  if(est.length)txt+='\n\n≈ '+gcAfLb_('＝系統推估值，不是實際量測','= system estimate, not a real reading');
-  txt+='\n⏰ '+(opt.stamp||'')+' · 16:00 '+gcAfLb_('自動補發（今天沒人發）','auto send (nobody sent today)');
+  if(bad.length){txt+=gcAfSec_('⚠️',gcAfLb_('超標','Out of range','ហួសកំណត់'));bad.slice(0,8).forEach(function(r){var z=zones.filter(function(x){return x.id===r.z;})[0];txt+='\n• '+(r.p==='morning'?'AM':'PM')+' · <b>'+gcAfEsc_(z?z.en:r.z)+'</b> · '+gcAfTRead_(r).replace('⚠️','');});}
+  if(est.length)txt+='\n\n≈ '+gcAfLb_('＝系統推估值，不是實際量測','= system estimate, not a real reading','= តម្លៃប៉ាន់ស្មានដោយប្រព័ន្ធ មិនមែនវាស់ពិត');
+  txt+='\n⏰ '+(opt.stamp||'')+' · 16:00 '+gcAfLb_('自動補發（今天沒人發）','auto send (nobody sent today)','ផ្ញើស្វ័យប្រវត្តិ (ថ្ងៃនេះគ្មាននរណាផ្ញើ)');
   return {text:txt,real:real,est:est,sentBefore:sentBefore,canSend:true};
 }
 
@@ -144,7 +147,9 @@ function gcAfCleanBuild_(day,opt){
   var rows=readCanonicalAuditRecords_('cleaning',false).filter(function(r){return !gcIsCleaningSixs_(r);}).map(function(r){return Object.assign({},r,{date:gcAfYmd_(r.date)});});
   var meta={};try{var mf=readGcSmartManifest_('cleaning');meta=mf&&mf.meta||{};}catch(e){}
   var locs=Array.isArray(meta.locations)?meta.locations:[];
-  function locName(id){var l=locs.filter(function(x){return String(x.id)===String(id);})[0];return l?((l.zh||l.name)&&l.name&&(l.zh||l.name)!==l.name?(l.zh||l.name)+'/'+l.name:(l.name||l.zh)):String(id||'—');}
+  var LOC_IC={toilet:'🚻',factory:'🏭',office:'🏢',canteen:'🍽️',kitchen:'🍳',warehouse:'📦',entrance:'🚪',other:'📌'};
+  function locIcon(id){var l=locs.filter(function(x){return String(x.id)===String(id);})[0];return (l&&LOC_IC[l.type])||'📍';}
+  function locName(id){var l=locs.filter(function(x){return String(x.id)===String(id);})[0];if(!l)return String(id||'—');var lg=gcAfLang_();if(lg==='km'||lg==='en')return l.name||l.zh;if(lg==='zh')return l.zh||l.name;return ((l.zh||l.name)&&l.name&&(l.zh||l.name)!==l.name?(l.zh||l.name)+'/'+l.name:(l.name||l.zh));}
   var real=rows.filter(function(r){return r.date===day;}),sentBefore=gcAfSent_('cleaning',day,real),view=real.slice(),auto=[];
   if(!real.length){
     var since=gcAfShift_(day,-30),hist=rows.filter(function(r){return r.date<day&&r.date>=since&&r.locId;}).sort(function(a,b){return String(b.date+(b.updatedAt||'')).localeCompare(String(a.date+(a.updatedAt||'')));});
@@ -164,26 +169,26 @@ function gcAfCleanBuild_(day,opt){
   var checks=list.reduce(function(s,a){return s+a.checks;},0),issues=view.filter(function(r){return gcAfCleanFailed_(r).length;}).length,cleaners={},checkers=[],slots=[];
   view.forEach(function(r){if(r.cleaner)cleaners[r.cleaner]=1;if(r.checker&&checkers.indexOf(r.checker)<0)checkers.push(r.checker);gcAfCleanSlots_(r).forEach(function(s){if(slots.indexOf(s)<0)slots.push(s);});});
   slots.sort();
-  var txt=gcAfHead_('🧹',gcAfLb_('清潔巡檢','Cleaning'),day+(slots.length?' · ⏱ '+slots.join(', '):''),'');
+  var txt=gcAfHead_('🧹',gcAfLb_('清潔巡檢','Cleaning','ការសម្អាត'),day+(slots.length?' · ⏱ '+slots.join(', '):''),'');
   if(auto.length)txt+='\n'+GC_AF_AUTO;
-  if(!view.length)return {text:txt+'\n'+gcAfVerdict_('warn',gcAfLb_('近 30 天沒有清潔記錄，無法自填','No cleaning records in 30 days to fill from')),real:real,auto:auto,sentBefore:sentBefore,canSend:false};
-  txt+='\n'+gcAfVerdict_(bad.length?'bad':'ok',bad.length?gcAfLb_(bad.length+' 個區域有異常',bad.length+' areas with issues'):gcAfLb_('全部通過','All passed'));
-  txt+='\n'+gcAfBar_(ok.length,list.length)+' '+gcAfLb_('區域正常','areas OK');
-  txt+='\n'+gcAfKpis_([['📍',gcAfLb_('區域','Areas'),list.length],['🔎',gcAfLb_('檢查','Checks'),checks],['👷',gcAfLb_('清潔員','Cleaners'),Object.keys(cleaners).length]]);
-  txt+='\n'+gcAfKpis_([['❌',gcAfLb_('異常','Issues'),issues]]);
-  txt+='\n✅ '+gcAfLb_('區域','Areas')+' '+list.length+'＝'+gcAfLb_('正常','OK')+' '+ok.length+'＋'+gcAfLb_('有異常','issues')+' '+bad.length+' · '+gcAfLb_('已核對正確','verified');
+  if(!view.length)return {text:txt+'\n'+gcAfVerdict_('warn',gcAfLb_('近 30 天沒有清潔記錄，無法自填','No cleaning records in 30 days to fill from','គ្មានកំណត់ត្រាសម្អាតក្នុង 30 ថ្ងៃ')),real:real,auto:auto,sentBefore:sentBefore,canSend:false};
+  txt+='\n'+gcAfVerdict_(bad.length?'bad':'ok',bad.length?gcAfLb_(bad.length+' 個區域有異常',bad.length+' areas with issues','តំបន់ '+bad.length+' មានបញ្ហា'):gcAfLb_('全部通過','All passed','ជាប់ទាំងអស់'));
+  txt+='\n'+gcAfBar_(ok.length,list.length)+' '+gcAfLb_('區域正常','areas OK','តំបន់ធម្មតា');
+  txt+='\n'+gcAfKpis_([['📍',gcAfLb_('區域','Areas','តំបន់'),list.length],['🔎',gcAfLb_('檢查','Checks','ការត្រួតពិនិត្យ'),checks],['👷',gcAfLb_('清潔員','Cleaners','អ្នកសម្អាត'),Object.keys(cleaners).length]]);
+  txt+='\n'+gcAfKpis_([['❌',gcAfLb_('異常','Issues','បញ្ហា'),issues]]);
+  txt+='\n✅ '+gcAfLb_('區域','Areas','តំបន់')+' '+list.length+'＝'+gcAfLb_('正常','OK','ធម្មតា')+' '+ok.length+'＋'+gcAfLb_('有異常','issues','មានបញ្ហា')+' '+bad.length+' · '+gcAfLb_('已核對正確','verified','បានផ្ទៀងផ្ទាត់');
   var month=rows.filter(function(r){return r.date.slice(0,7)===day.slice(0,7)&&r.date<=day;}),mLoc={},mChecks=0;
   month.forEach(function(r){mLoc[String(r.locId||'')]=1;mChecks+=gcAfCleanSlots_(r).length||1;});
-  txt+='\n📆 <b>'+gcAfLb_('本月累計','Month to date')+'</b> · 🔎 '+mChecks+' · 📍 '+Object.keys(mLoc).length+' · ❌ '+month.filter(function(r){return gcAfCleanFailed_(r).length;}).length+(auto.length?' ('+gcAfLb_('不含自填','excl. auto-fill')+')':'');
-  if(bad.length){txt+=gcAfSec_('⚠️',gcAfLb_('需注意','Needs attention'));bad.slice(0,12).forEach(function(a){var it={};a.fails.forEach(function(r){gcAfCleanFailed_(r).forEach(function(k){it[GC_AF_CHK_ICON[k]]=1;});});txt+='\n🔴 <code>'+gcAfEsc_(a.fails.map(function(r){return gcAfCleanSlots_(r).join('/')||'—';}).slice(0,3).join(', '))+'</code> · 📍 <b>'+gcAfEsc_(a.name)+'</b> · ❌ '+Object.keys(it).join(' ');});}
+  txt+='\n📆 <b>'+gcAfLb_('本月累計','Month to date','សរុបខែនេះ')+'</b> · 🔎 '+mChecks+' · 📍 '+Object.keys(mLoc).length+' · ❌ '+month.filter(function(r){return gcAfCleanFailed_(r).length;}).length+(auto.length?' ('+gcAfLb_('不含自填','excl. auto-fill','មិនរាប់ការបំពេញស្វ័យប្រវត្តិ')+')':'');
+  if(bad.length){txt+=gcAfSec_('⚠️',gcAfLb_('需注意','Needs attention','ត្រូវយកចិត្តទុកដាក់'));bad.slice(0,12).forEach(function(a){var it={};a.fails.forEach(function(r){gcAfCleanFailed_(r).forEach(function(k){it[GC_AF_CHK_ICON[k]]=1;});});txt+='\n🔴 <code>'+gcAfEsc_(a.fails.map(function(r){return gcAfCleanSlots_(r).join('/')||'—';}).slice(0,3).join(', '))+'</code> · 📍 <b>'+gcAfEsc_(a.name)+'</b> · ❌ '+Object.keys(it).join(' ');});}
   if(ok.length)txt+='\n\n'+ok.slice(0,12).map(function(a){
     var ic=GC_AF_CHK.filter(function(k){return a.records.some(function(r){return (r.checks||{})[k]===true;});}).map(function(k){return GC_AF_CHK_ICON[k];}).join('');
     var who=[];a.records.forEach(function(r){if(r.cleaner&&who.indexOf(r.cleaner)<0)who.push(r.cleaner);});
-    return '🟢 <code>×'+a.checks+'</code> · 📍 <b>'+gcAfEsc_(a.name)+'</b> · '+(ic||'—')+' · 👷 '+(who.length?gcAfEsc_(who.slice(0,3).join(', ')):'—')+(a.records.some(function(r){return r.autoFilled;})?' · 🤖':'');
+    return '🟢 <code>×'+a.checks+'</code> · '+locIcon(a.id)+' <b>'+gcAfEsc_(a.name)+'</b> · '+(ic||'—')+' · 👷 '+(who.length?gcAfEsc_(who.slice(0,3).join(', ')):'—')+(a.records.some(function(r){return r.autoFilled;})?' · 🤖':'');
   }).join('\n');
   if(checkers.length)txt+='\n🔎 '+gcAfEsc_(checkers.slice(0,4).join(', '));
-  if(auto.length)txt+='\n🤖 '+gcAfLb_('隨機選 '+auto.length+' 處，依該區最近一次實際記錄自填','Random '+auto.length+' areas, filled from each area’s latest real record');
-  txt+='\n⏰ '+(opt.stamp||'')+' · 17:00 '+gcAfLb_('自動補發（今天沒人發）','auto send (nobody sent today)');
+  if(auto.length)txt+='\n🤖 '+gcAfLb_('隨機選 '+auto.length+' 處，依該區最近一次實際記錄自填','Random '+auto.length+' areas, filled from each area’s latest real record','ជ្រើសចៃដន្យ '+auto.length+' តំបន់ តាមកំណត់ត្រាពិតចុងក្រោយ');
+  txt+='\n⏰ '+(opt.stamp||'')+' · 17:00 '+gcAfLb_('自動補發（今天沒人發）','auto send (nobody sent today)','ផ្ញើស្វ័យប្រវត្តិ (ថ្ងៃនេះគ្មាននរណាផ្ញើ)');
   return {text:txt,real:real,auto:auto,sentBefore:sentBefore,canSend:true};
 }
 
