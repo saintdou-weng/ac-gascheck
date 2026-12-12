@@ -1315,7 +1315,7 @@ function createLabelElement(code,type){
   const lbl=document.createElement('div');
   if(type==='qr'){
     lbl.style.cssText='background:#fff;border:2px solid #000;display:inline-flex;align-items:center;padding:8px 12px;gap:12px;height:90px';
-    const dataUrl=makeQR(JSON.stringify({code,name,brand,location:loc,user,org:'VRT'}));
+    const dataUrl=makeQR(location.origin+location.pathname+'?asset='+encodeURIComponent(code));
     if(dataUrl){const img=document.createElement('img');img.src=dataUrl;img.alt=code;img.style.cssText='width:74px;height:74px;flex-shrink:0;image-rendering:pixelated';lbl.appendChild(img);}
     const txt=document.createElement('div');txt.style.cssText='font-family:"Courier New",monospace;font-weight:900;font-size:26px;letter-spacing:2px;white-space:nowrap;color:#000';txt.textContent=code;lbl.appendChild(txt);
   }else{
@@ -1343,7 +1343,7 @@ function labelToCanvas(code,type){
   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.strokeRect(1,1,W-2,H-2);
   const codeText=x=>{ctx.fillStyle='#000';ctx.font='bold 56px "Courier New",monospace';ctx.textBaseline='middle';ctx.fillText(code,x,H/2);ctx.textBaseline='alphabetic';};
   if(type==='qr'){
-    const dataUrl=makeQR(JSON.stringify({code,name,brand,location:loc,user,org:'VRT'}));
+    const dataUrl=makeQR(location.origin+location.pathname+'?asset='+encodeURIComponent(code));
     if(dataUrl)return new Promise(resolve=>{const img=new Image();img.onload=()=>{const sz=H-12;ctx.drawImage(img,6,6,sz,sz);codeText(sz+18);resolve(canvas);};img.onerror=()=>{codeText(20);resolve(canvas);};img.src=dataUrl;});
     codeText(20);return Promise.resolve(canvas);
   }
@@ -1940,7 +1940,7 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
   }
   const ip=GC.ItemPage.create({
     key:'asset',accent:'var(--p,#2563eb)',
-    list:()=>getFiltered(),get:find,id:a=>a.code,
+    list:()=>{const id=new URLSearchParams(location.search).get('asset');return id?assets.filter(a=>String(a.code)===id):getFiltered()},get:find,id:a=>a.code,
     labels:{noPhoto:()=>L3('缺照片','No photo','គ្មានរូប'),addPhoto:()=>L3('點這裡拍','Tap to add','ចុចដើម្បីថត'),noPhotoShort:()=>L3('缺','none','គ្មាន'),end:()=>L3('已經到最後一筆','End of list','ចុងបញ្ជី'),emptyList:()=>L3('查無資料','No records','គ្មានទិន្នន័យ')},
     head:a=>({photo:shPh(a),code:a.code,title:a.name,chips:[
       chip(esc(stLabel(a.status)),ST_TONE[a.status]||'k'),
@@ -2108,5 +2108,6 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
 
 })();</script>
 <script src="https://saintdou-weng.github.io/PSJERP/vrt-ac-look-v1.js?v=20261210.1"></script>
+<script>(function(){const id=new URLSearchParams(location.search).get('asset');if(!id)return;let n=0;const t=setInterval(()=>{n++;if(typeof assetReady!=='undefined'&&assetReady&&!assetPreview&&window.ASSET_ITEM_PAGE){const matches=assets.filter(a=>String(a.code)===id);if(matches.length===1){clearInterval(t);openDetail(id);return}}if(n>=80){clearInterval(t);toast(L('找不到唯一的資產，請確認編號及資料同步','No unique asset found; check code and sync','រកមិនឃើញទ្រព្យ'),'err')}},250)})();</script>
 </body>
 </html>
