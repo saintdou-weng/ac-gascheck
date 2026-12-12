@@ -238,3 +238,9 @@ function gcDailyAutofillInstall(){
   if(!list.length)ScriptApp.newTrigger(h).timeBased().everyMinutes(15).create();
   return 'triggers='+ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()===h;}).length;
 }
+/** 只預覽、不發送：用上一個工作日（跳過週日）16:05 的狀態測試，看當天有沒有人發、會推估或自填哪些內容。 */
+function gcDailyAutofillPreviewLastWorkday(){
+  var today=Utilities.formatDate(new Date(),CFG.TZ,'yyyy-MM-dd'),day=gcAfShift_(today,-1);
+  if(new Date(day+'T12:00:00Z').getUTCDay()===0)day=gcAfShift_(day,-1);
+  var r=gcAfRun_(new Date(Date.parse(day+'T09:05:00Z')),true);Logger.log(JSON.stringify(r,null,1));return r;
+}
