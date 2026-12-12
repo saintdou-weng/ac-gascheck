@@ -492,7 +492,7 @@
       if(r.respRef&&!r.respRef.startsWith('hr:'))r.respRef='hr:'+r.respRef;
       r.qty=Number(r.qty);return r;
     }
-    return S.open({
+    return S.open({smartModule:'gc-cleaning',
       L,accept:'.xlsx,.xls,.xlsb,.xlsm,.csv',title:L('垃圾桶台帳','Dustbin register','បញ្ជីធុងសំរាម'),identities:['desc'],detailKeys:['qty'],dateOptional:true,
       fields:BIN_COLUMNS.map(([key,en,zh])=>({key,label:L(zh,en),alias:[en,zh,key],type:key==='qty'?'number':key==='date'||key==='lastClean'?'date':'text',
         ...(key==='locId'?{options:db().locations.map(l=>[l.id,locLabel(l)])}:key==='type'?{options:BIN_KINDS.map(k=>[k,binType({type:k})])}:{})})),

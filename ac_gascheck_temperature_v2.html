@@ -2411,7 +2411,7 @@ async function scanGCPhoto(camera){
     {key:'h',label:'Humidity %',alias:['Humidity'],type:'number'},
     {key:'checker',label:'Inspector / 檢查人',alias:['Inspector'],type:'text'}
   ];
-  try{return await S.open({L,title:'Temperature & humidity / 溫濕度辨識',fields,identities:['d'],detailKeys:['t','h'],rotatePaper:true,parseRows:gcPaperRows,
+  try{return await S.open({smartModule:'gc-temperature',smartHint:'Temperature and humidity log. Each date has a morning and an afternoon reading; return one row per date and period. Temperature and humidity are separate columns. For dial or needle gauges leave a value empty unless the needle is clearly on a mark.',L,title:'Temperature & humidity / 溫濕度辨識',fields,identities:['d'],detailKeys:['t','h'],rotatePaper:true,parseRows:gcPaperRows,
     carry:['z','d','checker'],blank:()=>({p:'morning'}),prepare:r=>[r],
     hasData:r=>r.t!==''||r.h!=='',
     normalize:r=>({...r,d:S.date(r.d),t:r.t===''?'':Number(r.t),h:r.h===''?'':Number(r.h)}),
