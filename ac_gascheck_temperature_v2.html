@@ -3303,13 +3303,14 @@ function markTemperatureTelegramSent(ctx){
     var recs=tempOverviewFilteredRecords().filter(function(r){return (r.t!==''&&r.t!=null&&!isNaN(r.t))||(r.h!==''&&r.h!=null&&!isNaN(r.h));});
     var by={};recs.forEach(function(r){var d=String(r.d).slice(0,10);by[d]=(by[d]||0)+1;});
     var days=rg.from>to?[]:dayList(rg.from,to),work=0,full=0,part=[],none=[];
-    days.forEach(function(d){var n=by[d]||0;if(isOff(d)&&!n)return;work++;if(n>=exp)full++;else if(n)part.push(d.slice(5)+' '+n+'/'+exp);else none.push(d.slice(5));});
+    var td=today(),pend=false;days.forEach(function(d){var n=by[d]||0;if(isOff(d)&&!n)return;if(d===td&&n<exp){pend=n+'/'+exp;return;}work++;if(n>=exp)full++;else if(n)part.push(d.slice(5)+' '+n+'/'+exp);else none.push(d.slice(5));});
     function list(a){return a.length>12?a.slice(0,12).join('、')+' … +'+(a.length-12):a.join('、');}
     var h='<div style="font-weight:700;margin-bottom:4px">📋 '+L('資料來源與缺漏','Data source & gaps','ប្រភពទិន្នន័យ និងចន្លោះខ្វះ')+' · '+esc(rg.from===to?to:rg.from+' → '+to)+'</div>';
     if(!days.length){box.innerHTML=h+'<div>⏳ '+L('所選期間尚未開始','Selected period has not started','រយៈពេលនេះមិនទាន់ចាប់ផ្តើម')+'</div>';return;}
     h+='<div>🟢 '+L('實測','Measured','វាស់ពិត')+' <b>'+recs.length+'</b> '+L('筆','readings','ការអាន')+' · '+L('完整','complete','គ្រប់')+' <b>'+full+'/'+work+'</b> '+L('工作日','workdays','ថ្ងៃធ្វើការ')+' · '+L('每日應有','expected/day','ត្រូវមាន/ថ្ងៃ')+' '+exp+'</div>';
     if(part.length)h+='<div>🟠 '+L('不完整','Partial','មិនគ្រប់')+'：'+esc(list(part))+'</div>';
     if(none.length)h+='<div>⚪ '+L('無資料（工作日沒有實測）','No data (workday, nothing measured)','គ្មានទិន្នន័យ (ថ្ងៃធ្វើការ)')+'：'+esc(list(none))+'</div>';
+    if(pend)h+='<div>⏳ '+L('今天尚在填寫中','Today still in progress','ថ្ងៃនេះកំពុងបំពេញ')+' '+pend+'</div>';
     if(!part.length&&!none.length)h+='<div>✅ '+L('期間內工作日都有完整實測','Every workday in this period is fully measured','ថ្ងៃធ្វើការទាំងអស់មានការវាស់គ្រប់')+'</div>';
     h+='<div class="muted" style="margin-top:4px">🤖 '+L('系統推估值（16:00 沒人填時自動發的摘要）只出現在 Telegram 並標「系統推估／未實際量測」，不算實測、不寫進這裡的記錄與平均；週日和行事曆假日不列缺漏。','System estimates (auto summary at 16:00 when nobody filled) appear only in Telegram, labelled "System estimate / not measured". They are not readings and are never written into these records or averages. Sundays and calendar holidays are not counted as gaps.','តម្លៃប៉ាន់ស្មានរបស់ប្រព័ន្ធ មានតែក្នុង Telegram ហើយមានស្លាក «ប៉ាន់ស្មាន / មិនបានវាស់» មិនរាប់ជាការវាស់ពិត ហើយមិនសរសេរចូលកំណត់ត្រានេះទេ។ ថ្ងៃអាទិត្យ និងថ្ងៃឈប់មិនរាប់ជាចន្លោះខ្វះ។')+'</div>';
     box.innerHTML=h;
