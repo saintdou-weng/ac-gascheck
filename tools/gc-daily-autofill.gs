@@ -232,10 +232,80 @@ function gcAfRun_(now,dry,only){
   tools.forEach(function(t){try{out.results.push(gcAfOne_(t,now,dry));}catch(e){out.results.push({tool:t,status:'blocked',error:String(e&&e.message||e)});}});
   return out;
 }
+
+/* ─────────── 週一：上週溫濕度週摘要（12/13 Paul）───────────
+ * 週一 11:00 時段發上週（週一到週日）。上週結束後已有人發過上週週摘要（ActivityLog telegram／telegram_auto、period=week、ref=上週一）就不發；
+ * 週中提前發的不算（資料不完整）。週一是假日照樣發。開關 GC_WEEKLY_ENABLED=yes。 */
+var GC_WK_HOUR=11;
+function gcWkRange_(now){
+  var today=Utilities.formatDate(now,CFG.TZ,'yyyy-MM-dd'),dow=new Date(today+'T12:00:00Z').getUTCDay(),from=gcAfShift_(today,-((dow+6)%7+7)),days=[];
+  for(var i=0;i<7;i++)days.push(gcAfShift_(from,i));
+  return {today:today,isMonday:dow===1,from:from,to:days[6],days:days};
+}
+function gcWkSent_(tool,w){
+  return readActivity_().some(function(a){
+    if(String(a.tool||'')!==tool)return false;var ev=String(a.event||'');if(ev!=='telegram'&&ev!=='telegram_auto')return false;
+    if(String(a.period||'')!=='week'||gcAfYmd_(a.ref)!==w.from)return false;
+    return gcAfYmd_(a.ts)>w.to;
+  });
+}
+function gcWkTempBuild_(w){
+  var all=gcAfTempRows_(),zones=gcAfZones_(),ids=zones.map(function(z){return z.id;}),p=PropertiesService.getScriptProperties(),est={},ms={};
+  ms[w.from.slice(0,7)]=1;ms[w.to.slice(0,7)]=1;
+  Object.keys(ms).forEach(function(m){var raw=p.getProperty('gc_autofill_temperature_'+m),o=raw?JSON.parse(raw):{};Object.keys(o).forEach(function(d){est[d]=(o[d].items||[]).length;});});
+  var rows=all.filter(function(r){return r.d>=w.from&&r.d<=w.to&&ids.indexOf(r.z)>=0;}),exp=zones.length*2;
+  var temps=rows.map(function(r){return Number(r.t);}).filter(isFinite),hums=rows.map(function(r){return Number(r.h);}).filter(isFinite),bad=rows.filter(gcAfTAnom_);
+  var txt=gcAfHead_('🌡️',gcAfLb_('溫濕度週摘要','Temperature & Humidity Weekly','សីតុណ្ហភាព និងសំណើម ប្រចាំសប្តាហ៍'),w.from+' ～ '+w.to,'');
+  var workDays=0,full=0,lines=[];
+  w.days.forEach(function(d,i){
+    var off='';try{off=gcAfOffDay_(d);}catch(e){}
+    var dr=rows.filter(function(r){return r.d===d;}),e=est[d]||0,b=dr.filter(gcAfTAnom_).length,wd=['一','二','三','四','五','六','日'][i];
+    if(off&&!dr.length){lines.push(d.slice(5)+' ('+wd+') ⚪ '+gcAfLb_('休','Off','ឈប់'));return;}
+    workDays++;if(dr.length+e>=exp)full++;
+    lines.push(d.slice(5)+' ('+wd+') '+(b?'🔴':dr.length?'🟢':e?'🤖':'⚠️')+' '+dr.length+'/'+exp+(e?' · ≈'+e+' '+gcAfLb_('推估','est.','ប៉ាន់ស្មាន'):'')+(b?' · ⚠️'+b:''));
+  });
+  txt+='\n'+gcAfVerdict_(bad.length?'bad':full<workDays?'warn':'ok',bad.length?gcAfLb_(bad.length+' 筆超標',bad.length+' out of range',bad.length+' ហួសកំណត់'):full<workDays?gcAfLb_((workDays-full)+' 天記錄不齊',(workDays-full)+' day(s) incomplete',(workDays-full)+' ថ្ងៃមិនគ្រប់'):gcAfLb_('全部在範圍內','All in range','ទាំងអស់ក្នុងកំណត់'));
+  txt+='\n'+gcAfKpis_([['📅',gcAfLb_('工作日','Workdays','ថ្ងៃធ្វើការ'),workDays],['🧾',gcAfLb_('實測讀數','Real readings','ការអានពិត'),rows.length],['⚠️',gcAfLb_('超標','Out','ហួស'),bad.length]]);
+  txt+='\n'+gcAfKpis_([['🌡',gcAfLb_('溫度','Temp','សីតុណ្ហភាព'),gcAfTRange_(temps,'°C')],['💧',gcAfLb_('濕度','Humidity','សំណើម'),gcAfTRange_(hums,'%')]]);
+  txt+=gcAfSec_('📅',gcAfLb_('每日','Daily','ប្រចាំថ្ងៃ'))+'\n'+lines.join('\n');
+  txt+=gcAfSec_('🏭',gcAfLb_('區域平均','Zone average','មធ្យមតំបន់'));
+  zones.forEach(function(z){var zr=rows.filter(function(r){return r.z===z.id;}),t=zr.map(function(r){return Number(r.t);}).filter(isFinite),h=zr.map(function(r){return Number(r.h);}).filter(isFinite);
+    var av=function(v){return v.length?Math.round(v.reduce(function(a,b){return a+b;},0)/v.length*10)/10:'—';};
+    txt+='\n• <b>'+gcAfEsc_(gcAfLang_()==='zh'?z.zh:z.en)+'</b> · '+av(t)+'°C / '+av(h)+'%'+(zr.filter(gcAfTAnom_).length?' ⚠️'+zr.filter(gcAfTAnom_).length:'');});
+  var en=Object.keys(est).filter(function(d){return d>=w.from&&d<=w.to;}).reduce(function(t,d){return t+est[d];},0);
+  if(en)txt+='\n\n'+GC_AF_EST+'\n≈ '+gcAfLb_('推估值不算進上面的實測讀數與平均','estimates are not counted in the readings or averages above','តម្លៃប៉ាន់ស្មានមិនរាប់ក្នុងការអាន និងមធ្យមខាងលើ')+' ('+en+')';
+  txt+='\n⏰ '+gcAfLb_('週一自動發送','Monday auto summary','ផ្ញើស្វ័យប្រវត្តិថ្ងៃច័ន្ទ');
+  return {text:txt,rows:rows.length,canSend:rows.length>0||en>0};
+}
+function gcWkOne_(now,dry,force){
+  var w=gcWkRange_(now),tool='temperature';
+  var lock=LockService.getScriptLock();if(!lock.tryLock(20000))return {tool:tool,status:'busy'};
+  try{
+    var p=PropertiesService.getScriptProperties(),key='gc_wk_attempt_'+tool+'_'+w.from,att=p.getProperty(key),a=att?JSON.parse(att):null;
+    if(!force){
+      if(a&&a.state==='sent')return {tool:tool,week:w.from,status:'already-sent(auto)'};
+      if(a&&a.state==='sending')return {tool:tool,week:w.from,status:'unknown-delivery-no-retry'};
+      if(gcWkSent_(tool,w))return {tool:tool,week:w.from,status:'already-sent'};
+    }
+    var data=gcWkTempBuild_(w),info={tool:tool,week:w.from,rows:data.rows,canSend:data.canSend};
+    if(!data.canSend)return Object.assign(info,{status:'nothing-to-send',text:data.text});
+    if(dry)return Object.assign(info,{status:'preview',text:data.text});
+    p.setProperty(key,JSON.stringify({state:'sending',at:new Date().toISOString()}));
+    var res=tgSendResult_(CFG.CHAT_ID,data.text,{inline_keyboard:[[{text:'📊 開啟平台 / Open Dashboard',url:CFG.BASE_URL+'ac_gascheck_temperature_v2.html'}]]});
+    if(!res||!res.ok||res.messageId==null){p.setProperty(key,JSON.stringify({state:'failed',err:String(res&&res.error||'').slice(0,200),at:new Date().toISOString()}));return Object.assign(info,{status:'failed-will-retry',error:res&&res.error});}
+    p.setProperty(key,JSON.stringify({state:'sent',messageId:String(res.messageId),at:new Date().toISOString()}));
+    try{writeActivity_({event:'telegram_auto',tool:tool,reportMonth:w.from.slice(0,7),period:'week',mode:'summary',scope:'all',slot:'all',ref:w.from,count:1,note:'system-weekly',sender:'system'});}catch(e1){Logger.log('[wk activity] '+e1);}
+    return Object.assign(info,{status:'sent',messageId:String(res.messageId)});
+  }finally{lock.releaseLock();}
+}
+/** 預覽（不發送）：用今天或下一個週一那週的範圍，略過「是否已發」檢查，只看文字 */
+function gcWeeklyPreview(){var n=new Date(),d=Number(Utilities.formatDate(n,CFG.TZ,'u'));var r=gcWkOne_(new Date(n.getTime()+((8-d)%7)*864e5),true,true);Logger.log(JSON.stringify(r,null,1));if(r.text)Logger.log(r.text);return r;}
+function gcWeeklyEnable(){PropertiesService.getScriptProperties().setProperty('GC_WEEKLY_ENABLED','yes');Logger.log('GC_WEEKLY_ENABLED=yes '+gcDailyAutofillInstall());}
 function gcDailyAutofillPreview(){var r=gcAfRun_(new Date(),true);Logger.log(JSON.stringify(r,null,1));return r;}
 function gcDailyAutofillJob(){
   if(PropertiesService.getScriptProperties().getProperty('GC_DAILY_AUTOFILL_ENABLED')!=='yes')return;
   var h=Number(Utilities.formatDate(new Date(),CFG.TZ,'H'));
+  if(h===GC_WK_HOUR&&PropertiesService.getScriptProperties().getProperty('GC_WEEKLY_ENABLED')==='yes'&&gcWkRange_(new Date()).isMonday){try{console.log(JSON.stringify(gcWkOne_(new Date(),false,false)));}catch(e){console.log('weekly blocked '+e);}}
   if(Object.keys(GC_AF_HOUR).every(function(t){return GC_AF_HOUR[t]!==h;}))return;
   console.log(JSON.stringify(gcAfRun_(new Date(),false)));
 }
