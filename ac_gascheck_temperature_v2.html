@@ -311,7 +311,7 @@ tbody tr:hover{background:var(--bg);}
     <button type="button" class="period-step" onclick="shiftTempOverview(1)" aria-label="Next">▶</button>
     <select id="ov-slot" class="period-pick" onchange="setTempOverviewSlot(this.value)"><option value="all">全部時段</option><option value="morning">早上</option><option value="afternoon">下午</option></select>
     <button class="btn bg sm" onclick="exportXL('overview')" id="i-overview-export">📥 Excel</button>
-    <button class="btn bp sm" onclick="showTab('rec')" id="i-addrec">＋ 新增記錄</button>
+    <button class="btn bp sm" onclick="tempOpenSelectedRecord()" id="i-addrec">＋ 新增記錄</button>
     <span class="period-label" id="temp-period-label">—</span>
   </div>
   <div class="sgrid" id="dash-stats" style="display:none"></div>
@@ -333,7 +333,7 @@ tbody tr:hover{background:var(--bg);}
 <div class="pnl on" id="pnl-rec">
   <div class="cbar">
     <span class="clbl" id="i-date2">日期</span>
-    <div class="date-nav"><button type="button" onclick="shiftTempDate('rec-date',-1)">◀</button><input type="date" id="rec-date" style="width:155px" onchange="renderRec();ensureLiveWeather()"><button type="button" onclick="shiftTempDate('rec-date',1)">▶</button></div>
+    <div class="date-nav"><button type="button" onclick="shiftTempDate('rec-date',-1)">◀</button><input type="date" id="rec-date" style="width:155px" onchange="tempRecordDateChanged()"><button type="button" onclick="shiftTempDate('rec-date',1)">▶</button></div>
     <div class="ptog">
       <button class="pbtn on" id="rbam" onclick="setRP('morning')">早上</button>
       <button class="pbtn" id="rbpm" onclick="setRP('afternoon')">下午</button>
@@ -1258,7 +1258,8 @@ function syncTempOverviewControls(){
 }
 function refreshTempOverview(){syncTempOverviewControls();renderDash();renderAnal();renderHist();}
 function setTempOverviewPeriod(p){_tempOverviewPeriod=['day','week','month','year'].includes(p)?p:'month';HP=1;refreshTempOverview();try{if(window.GCPeriodTable&&GCPeriodTable.setGranularity)GCPeriodTable.setGranularity('temperature',_tempOverviewPeriod);}catch(e){}}
-function shiftTempOverview(n){const d=tempMidnight(_tempOverviewRef);if(_tempOverviewPeriod==='day')d.setDate(d.getDate()+n);else if(_tempOverviewPeriod==='week')d.setDate(d.getDate()+n*7);else if(_tempOverviewPeriod==='month')d.setMonth(d.getMonth()+n);else d.setFullYear(d.getFullYear()+n);_tempOverviewRef=d;HP=1;refreshTempOverview();}
+function tempShiftAnchor(ref,p,n){const d=tempMidnight(ref);if(p==='day'||p==='week')d.setDate(d.getDate()+n*(p==='week'?7:1));else{const day=d.getDate();d.setDate(1);if(p==='month')d.setMonth(d.getMonth()+n);else d.setFullYear(d.getFullYear()+n);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));}return d;}
+function shiftTempOverview(n){_tempOverviewRef=tempShiftAnchor(_tempOverviewRef,_tempOverviewPeriod,n);HP=1;refreshTempOverview();}
 function setTempOverviewYear(v){const y=Number(v);if(!isFinite(y))return;const d=tempMidnight(_tempOverviewRef),day=d.getDate();d.setDate(1);d.setFullYear(y);d.setDate(Math.min(day,new Date(y,d.getMonth()+1,0).getDate()));_tempOverviewRef=d;HP=1;refreshTempOverview();}
 function setTempOverviewRef(v){_tempOverviewRef=tempMidnight(v);HP=1;refreshTempOverview();}
 function setTempOverviewZone(){HP=1;refreshTempOverview();}
@@ -1272,6 +1273,11 @@ function mergeTemperatureViews(){
 // ══════════════════════════════════════════
 // TABS
 // ══════════════════════════════════════════
+/* Explicit drill from overview to an actual day; never change an unrelated report range or write a record. */
+function tempValidActualDay(d){return /^\d{4}-\d{2}-\d{2}$/.test(d||'')&&_localYMD(tempMidnight(d))===d&&d<=today();}
+function tempOpenSelectedRecord(){const d=document.getElementById('dash-date').value;if(!tempValidActualDay(d)){toast('Actual record date cannot be in the future / 實際記錄不可使用未來日期','inf');return;}document.getElementById('rec-date').value=d;showTab('rec');}
+function tempRecordDateChanged(){const el=document.getElementById('rec-date'),old=(el.dataset.loadedDate||today());if(!tempValidActualDay(el.value)){el.value=old;return;} _tempOverviewRef=tempMidnight(el.value);_tempOverviewPeriod='day';HP=1;renderRec();ensureLiveWeather();}
+
 function showTab(n){
   if(n==='hist'||n==='anal')n='dash';
   try{sessionStorage.setItem('vrt_th_tab',n);}catch(e){}
@@ -1387,6 +1393,7 @@ function setRP(p){
 function renderRec(){
   const rd=document.getElementById('rec-date');
   if(!rd.value)rd.value=today();
+  rd.dataset.loadedDate=rd.value;
   const zones=getZ().filter(z=>z.on);
   _tempSelectedZones = new Set(zones.map(z=>z.id));
   document.getElementById('rec-plbl').textContent=`📅 ${rd.value} · ${RP==='morning'?T('am'):T('pm')}`;
@@ -3141,7 +3148,7 @@ function shiftTempDate(id,delta){
   const el=document.getElementById(id); if(!el)return;
   const d=new Date((el.value||today())+'T00:00:00'); d.setDate(d.getDate()+delta); el.value=_localYMD(d);
   if(id==='dash-date')renderDash();
-  if(id==='rec-date')renderRec();
+  if(id==='rec-date')tempRecordDateChanged();
   if(id==='tg-date'&&typeof prevTG==='function')prevTG();
 }
 
