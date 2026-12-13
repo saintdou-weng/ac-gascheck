@@ -117,6 +117,14 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.04;
 .sync-act button.alt{background:rgba(255,255,255,.08)}
 .sync-act button:disabled{opacity:.5;cursor:wait}
 </style>
+<style id="gc-home-card-independent">
+/* Home navigation retains its own green identity; subpage palette must not recolor it. */
+html[data-fiber-home="gc"] a.mb[data-gc-home-card="1"]{background-color:#21664b!important;background-image:linear-gradient(145deg,#348b67 0%,#246e51 55%,#19523e 100%)!important;color:#fff!important}
+html[data-fiber-home="gc"] a.mb[data-gc-home-card="1"] .mb-zh{color:#fff!important}
+html[data-fiber-home="gc"] a.mb[data-gc-home-card="1"] .mb-en{color:#e1f2e9!important}
+html[data-fiber-home="gc"] a.mb[data-gc-home-card="1"] .mb-arr{color:#d1ecdf!important}
+html[data-fiber-home="gc"].vp-flatc a.mb[data-gc-home-card="1"]{background-image:linear-gradient(#246e51,#246e51)!important}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -145,31 +153,31 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.04;
 <!-- Modules -->
 <div class="sec" id="sec-mods">管理模組</div>
 <div class="mod-grid">
-  <a class="mb" href="ac_gascheck_asset_v2.html?v=20261209.2">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_asset_v2.html?v=20261209.2">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#2563EB;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">📦</div><div><div class="mb-zh" id="n-asset">資產管理</div><div class="mb-en" id="s-asset">Asset Management</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb" href="ac_gascheck_dormitory_v2.html?v=20261209.1">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_dormitory_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#5B4FCF;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🏠</div><div><div class="mb-zh" id="n-dorm">宿舍管理</div><div class="mb-en" id="s-dorm">Dormitory Hub</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb" href="ac_gascheck_cleaning_v2.html?v=20261209.1">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_cleaning_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#2D7A5A;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🧹</div><div><div class="mb-zh" id="n-clean">清潔管理</div><div class="mb-en" id="s-clean">Cleaning Mgmt</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb" href="ac_gascheck_keymovement_v2.html?v=20261209.1">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_keymovement_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#E8640A;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🔑</div><div><div class="mb-zh" id="n-key">鑰匙管理</div><div class="mb-en" id="s-key">Key Movement</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb" href="ac_gascheck_ehs_v2.html?v=20261209.1">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_ehs_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#B36010;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">♻️</div><div><div class="mb-zh" id="n-ehs">EHS 環境</div><div class="mb-en" id="s-ehs">EHS Environment</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb" href="ac_gascheck_waterdrum_v2.html?v=20261209.1">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_waterdrum_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#0891B2;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">💧</div><div><div class="mb-zh" id="n-water">水桶管理</div><div class="mb-en" id="s-water">Water Drum</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb full" href="ac_gascheck_temperature_v2.html?v=20261209.1">
+  <a class="mb full" data-vt="off" data-gc-home-card="1" href="ac_gascheck_temperature_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#4F6EF7;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🌡️</div><div><div class="mb-zh" id="n-temp">溫度記錄</div><div class="mb-en" id="s-temp">Temperature &amp; Humidity</div></div><div class="mb-arr">↗</div>
   </a>
