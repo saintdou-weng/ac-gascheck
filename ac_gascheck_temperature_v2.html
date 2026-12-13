@@ -3286,6 +3286,40 @@ function markTemperatureTelegramSent(ctx){
     photos:tr=>{const r=rec(tr);return r?tempPhotoList(r.photos).map(p=>GC.photo?GC.photo.value(p):p).filter(Boolean):[];},photoDate:tr=>{const r=rec(tr);return r?r.d:'';}});
 }catch(e){if(window.console)console.warn('temp compact',e);}})();
 </script>
+<script>
+/* K21 2026-12-14: 資料來源與缺漏。只讀實測記錄；系統推估只在 Telegram 摘要（標 🤖），從不寫進記錄。 */
+(function(){
+  function L(zh,en,km){return LANG==='en'?en:LANG==='km'?km:zh;}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function dayList(a,b){var o=[],d=tempMidnight(a),e=tempMidnight(b);while(d<=e&&o.length<400){o.push(_localYMD(d));d.setDate(d.getDate()+1);}return o;}
+  function isOff(d){try{if(window.ACHolidays&&ACHolidays.isOff)return ACHolidays.isOff(d);}catch(e){}return new Date(d+'T12:00:00').getDay()===0;}
+  function render(){
+    var dash=document.getElementById('pnl-dash'),anchor=document.getElementById('i-overview-latest');if(!dash||!anchor)return;
+    var box=document.getElementById('temp-coverage');
+    if(!box){box=document.createElement('div');box.id='temp-coverage';box.className='card';box.style.cssText='margin:8px 0;padding:10px 12px;border-left:4px solid #4f6ef7;font-size:13px;line-height:1.55';anchor.parentNode.insertBefore(box,anchor);}
+    var rg=tempPeriodRange(_tempOverviewPeriod,_tempOverviewRef),to=rg.to>today()?today():rg.to;
+    var zone=document.getElementById('ov-zone')?.value||'all',slot=document.getElementById('ov-slot')?.value||'all';
+    var zones=getZ().filter(function(z){return z.on&&(zone==='all'||z.id===zone);}),per=slot==='all'?2:1,exp=zones.length*per;
+    var recs=tempOverviewFilteredRecords().filter(function(r){return (r.t!==''&&r.t!=null&&!isNaN(r.t))||(r.h!==''&&r.h!=null&&!isNaN(r.h));});
+    var by={};recs.forEach(function(r){var d=String(r.d).slice(0,10);by[d]=(by[d]||0)+1;});
+    var days=rg.from>to?[]:dayList(rg.from,to),work=0,full=0,part=[],none=[];
+    days.forEach(function(d){var n=by[d]||0;if(isOff(d)&&!n)return;work++;if(n>=exp)full++;else if(n)part.push(d.slice(5)+' '+n+'/'+exp);else none.push(d.slice(5));});
+    function list(a){return a.length>12?a.slice(0,12).join('、')+' … +'+(a.length-12):a.join('、');}
+    var h='<div style="font-weight:700;margin-bottom:4px">📋 '+L('資料來源與缺漏','Data source & gaps','ប្រភពទិន្នន័យ និងចន្លោះខ្វះ')+' · '+esc(rg.from===to?to:rg.from+' → '+to)+'</div>';
+    if(!days.length){box.innerHTML=h+'<div>⏳ '+L('所選期間尚未開始','Selected period has not started','រយៈពេលនេះមិនទាន់ចាប់ផ្តើម')+'</div>';return;}
+    h+='<div>🟢 '+L('實測','Measured','វាស់ពិត')+' <b>'+recs.length+'</b> '+L('筆','readings','ការអាន')+' · '+L('完整','complete','គ្រប់')+' <b>'+full+'/'+work+'</b> '+L('工作日','workdays','ថ្ងៃធ្វើការ')+' · '+L('每日應有','expected/day','ត្រូវមាន/ថ្ងៃ')+' '+exp+'</div>';
+    if(part.length)h+='<div>🟠 '+L('不完整','Partial','មិនគ្រប់')+'：'+esc(list(part))+'</div>';
+    if(none.length)h+='<div>⚪ '+L('無資料（工作日沒有實測）','No data (workday, nothing measured)','គ្មានទិន្នន័យ (ថ្ងៃធ្វើការ)')+'：'+esc(list(none))+'</div>';
+    if(!part.length&&!none.length)h+='<div>✅ '+L('期間內工作日都有完整實測','Every workday in this period is fully measured','ថ្ងៃធ្វើការទាំងអស់មានការវាស់គ្រប់')+'</div>';
+    h+='<div class="muted" style="margin-top:4px">🤖 '+L('系統推估值（16:00 沒人填時自動發的摘要）只出現在 Telegram 並標「系統推估／未實際量測」，不算實測、不寫進這裡的記錄與平均；週日和行事曆假日不列缺漏。','System estimates (auto summary at 16:00 when nobody filled) appear only in Telegram, labelled "System estimate / not measured". They are not readings and are never written into these records or averages. Sundays and calendar holidays are not counted as gaps.','តម្លៃប៉ាន់ស្មានរបស់ប្រព័ន្ធ មានតែក្នុង Telegram ហើយមានស្លាក «ប៉ាន់ស្មាន / មិនបានវាស់» មិនរាប់ជាការវាស់ពិត ហើយមិនសរសេរចូលកំណត់ត្រានេះទេ។ ថ្ងៃអាទិត្យ និងថ្ងៃឈប់មិនរាប់ជាចន្លោះខ្វះ។')+'</div>';
+    box.innerHTML=h;
+  }
+  window.renderTempCoverage=render;
+  var orig=window.refreshTempOverview;
+  if(typeof orig==='function'){window.refreshTempOverview=function(){var r=orig.apply(this,arguments);try{render();}catch(e){console.warn('coverage',e);}return r;};}
+  try{if(window.ACHolidays&&ACHolidays.load)Promise.resolve(ACHolidays.load()).then(function(){try{if(document.getElementById('pnl-dash')?.classList.contains('on'))render();}catch(e){}});}catch(e){}
+})();
+</script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js?v=20261210.1" defer></script>
 <script src="ui-motion.js?v=20261209.1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-section-fold-v1.js?v=20261212.3" defer></script>
