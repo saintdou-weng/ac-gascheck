@@ -235,12 +235,20 @@ function gcAfRun_(now,dry,only){
 
 /* ─────────── 週一：上週溫濕度週摘要（12/13 Paul）───────────
  * 週一 11:00 時段發上週（週一到週日）。上週結束後已有人發過上週週摘要（ActivityLog telegram／telegram_auto、period=week、ref=上週一）就不發；
- * 週中提前發的不算（資料不完整）。週一是假日照樣發。開關 GC_WEEKLY_ENABLED=yes。 */
+ * 週中提前發的不算（資料不完整）。12/13 改：節假日不發，週一放假就在本週第一個上班日 11:00 發；行事曆讀不到也不發。開關 GC_WEEKLY_ENABLED=yes。 */
 var GC_WK_HOUR=11;
 function gcWkRange_(now){
   var today=Utilities.formatDate(now,CFG.TZ,'yyyy-MM-dd'),dow=new Date(today+'T12:00:00Z').getUTCDay(),from=gcAfShift_(today,-((dow+6)%7+7)),days=[];
   for(var i=0;i<7;i++)days.push(gcAfShift_(from,i));
   return {today:today,isMonday:dow===1,from:from,to:days[6],days:days};
+}
+function gcWkFirstWorkday_(w){
+  try{
+    if(gcAfOffDay_(w.today))return false;
+    var back=(new Date(w.today+'T12:00:00Z').getUTCDay()+6)%7;
+    for(var i=back;i>=1;i--){if(!gcAfOffDay_(gcAfShift_(w.today,-i)))return false;}
+    return true;
+  }catch(e){Logger.log('[wk calendar] '+e);return false;}
 }
 function gcWkSent_(tool,w){
   return readActivity_().some(function(a){
@@ -274,7 +282,7 @@ function gcWkTempBuild_(w){
     txt+='\n• <b>'+gcAfEsc_(gcAfLang_()==='zh'?z.zh:z.en)+'</b> · '+av(t)+'°C / '+av(h)+'%'+(zr.filter(gcAfTAnom_).length?' ⚠️'+zr.filter(gcAfTAnom_).length:'');});
   var en=Object.keys(est).filter(function(d){return d>=w.from&&d<=w.to;}).reduce(function(t,d){return t+est[d];},0);
   if(en)txt+='\n\n'+GC_AF_EST+'\n≈ '+gcAfLb_('推估值不算進上面的實測讀數與平均','estimates are not counted in the readings or averages above','តម្លៃប៉ាន់ស្មានមិនរាប់ក្នុងការអាន និងមធ្យមខាងលើ')+' ('+en+')';
-  txt+='\n⏰ '+gcAfLb_('週一自動發送','Monday auto summary','ផ្ញើស្វ័យប្រវត្តិថ្ងៃច័ន្ទ');
+  txt+='\n⏰ '+gcAfLb_('週摘要自動發送','Weekly auto summary','សង្ខេបប្រចាំសប្តាហ៍ស្វ័យប្រវត្តិ');
   return {text:txt,rows:rows.length,canSend:rows.length>0||en>0};
 }
 function gcWkOne_(now,dry,force){
@@ -305,7 +313,7 @@ function gcDailyAutofillPreview(){var r=gcAfRun_(new Date(),true);Logger.log(JSO
 function gcDailyAutofillJob(){
   if(PropertiesService.getScriptProperties().getProperty('GC_DAILY_AUTOFILL_ENABLED')!=='yes')return;
   var h=Number(Utilities.formatDate(new Date(),CFG.TZ,'H'));
-  if(h===GC_WK_HOUR&&PropertiesService.getScriptProperties().getProperty('GC_WEEKLY_ENABLED')==='yes'&&gcWkRange_(new Date()).isMonday){try{console.log(JSON.stringify(gcWkOne_(new Date(),false,false)));}catch(e){console.log('weekly blocked '+e);}}
+  if(h===GC_WK_HOUR&&PropertiesService.getScriptProperties().getProperty('GC_WEEKLY_ENABLED')==='yes'&&gcWkFirstWorkday_(gcWkRange_(new Date()))){try{console.log(JSON.stringify(gcWkOne_(new Date(),false,false)));}catch(e){console.log('weekly blocked '+e);}}
   if(Object.keys(GC_AF_HOUR).every(function(t){return GC_AF_HOUR[t]!==h;}))return;
   console.log(JSON.stringify(gcAfRun_(new Date(),false)));
 }
