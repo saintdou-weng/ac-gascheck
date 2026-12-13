@@ -259,10 +259,10 @@ function gcWkTempBuild_(w){
   var workDays=0,full=0,lines=[];
   w.days.forEach(function(d,i){
     var off='';try{off=gcAfOffDay_(d);}catch(e){}
-    var dr=rows.filter(function(r){return r.d===d;}),e=est[d]||0,b=dr.filter(gcAfTAnom_).length,wd=['一','二','三','四','五','六','日'][i];
+    var dr=rows.filter(function(r){return r.d===d;}),e=est[d]||0,b=dr.filter(gcAfTAnom_).length,wd=gcAfLang_()==='zh'?['一','二','三','四','五','六','日'][i]:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i];
     if(off&&!dr.length){lines.push(d.slice(5)+' ('+wd+') ⚪ '+gcAfLb_('休','Off','ឈប់'));return;}
     workDays++;if(dr.length+e>=exp)full++;
-    lines.push(d.slice(5)+' ('+wd+') '+(b?'🔴':dr.length?'🟢':e?'🤖':'⚠️')+' '+dr.length+'/'+exp+(e?' · ≈'+e+' '+gcAfLb_('推估','est.','ប៉ាន់ស្មាន'):'')+(b?' · ⚠️'+b:''));
+    lines.push(d.slice(5)+' ('+wd+') '+(b?'🔴':dr.length+e>=exp?(dr.length?'🟢':'🤖'):dr.length?'🟠':e?'🤖':'⚠️')+' '+dr.length+'/'+exp+(e?' · ≈'+e+' '+gcAfLb_('推估','est.','ប៉ាន់ស្មាន'):'')+(b?' · ⚠️'+b:''));
   });
   txt+='\n'+gcAfVerdict_(bad.length?'bad':full<workDays?'warn':'ok',bad.length?gcAfLb_(bad.length+' 筆超標',bad.length+' out of range',bad.length+' ហួសកំណត់'):full<workDays?gcAfLb_((workDays-full)+' 天記錄不齊',(workDays-full)+' day(s) incomplete',(workDays-full)+' ថ្ងៃមិនគ្រប់'):gcAfLb_('全部在範圍內','All in range','ទាំងអស់ក្នុងកំណត់'));
   txt+='\n'+gcAfKpis_([['📅',gcAfLb_('工作日','Workdays','ថ្ងៃធ្វើការ'),workDays],['🧾',gcAfLb_('實測讀數','Real readings','ការអានពិត'),rows.length],['⚠️',gcAfLb_('超標','Out','ហួស'),bad.length]]);
