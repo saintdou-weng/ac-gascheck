@@ -328,9 +328,9 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
 <div class="main">
   <div class="toolbar">
     <input class="srch" id="q" oninput="render()" data-t-ph="searchPh" placeholder="🔍 搜尋">
-    <select class="fsel" id="f-cat" onchange="render()" data-t-title="category"></select>
-    <select class="fsel" id="f-code" onchange="render()" data-t-title="codeType"></select>
-    <select class="fsel" id="f-st" onchange="render()" data-t-title="status"></select>
+    <select class="fsel" id="f-cat" multiple data-vrt-multi onchange="render()" data-t-title="category"></select>
+    <select class="fsel" id="f-code" multiple data-vrt-multi onchange="render()" data-t-title="codeType"></select>
+    <select class="fsel" id="f-st" multiple data-vrt-multi onchange="render()" data-t-title="status"></select>
     <span class="cnt"><span data-t="total">共</span> <b id="cnt">0</b> <span data-t="records">筆</span></span>
     <button class="btn-add" id="btn-add" onclick="openAdd()">＋ <span data-t="add">新增</span></button>
     <button class="btn-imp" onclick="openImport()">📥 <span data-t="import">匯入</span></button>
@@ -825,14 +825,17 @@ function setLang(l){
 }
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('gc:langchange',e=>{const l=e&&e.detail&&e.detail.lang;if(l&&l!==lang)setLang(l);});
 
+/* D58 multi filters: empty selection = no limit; the '' option is the "all" label only */
+function assetMv(el){if(typeof el==='string')el=document.getElementById(el);if(!el)return[];if(!el.multiple)return el.value?[el.value]:[];return Array.from(el.selectedOptions||[]).map(o=>o.value).filter(v=>v!=='');}
+function assetSetMv(el,vals){if(!el)return;const set=new Set(vals||[]);Array.from(el.options).forEach(o=>{o.selected=o.value!==''&&set.has(o.value);});if(el._vrtMfRepaint)el._vrtMfRepaint();}
 function rebuildSelects(){
   const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
-  const fc=document.getElementById('f-cat');if(fc){const v=fc.value;fc.innerHTML=opt('',L('全部類別','All categories','គ្រប់ប្រភេទ'))+CATS.map(c=>opt(c,catLabel(c))).join('');fc.value=v;}
+  const fc=document.getElementById('f-cat');if(fc){const v=assetMv(fc);fc.innerHTML=opt('',L('全部類別','All categories','គ្រប់ប្រភេទ'))+CATS.map(c=>opt(c,catLabel(c))).join('');assetSetMv(fc,v);}
   const fc2=document.getElementById('f-c2');if(fc2){const v=fc2.value;fc2.innerHTML=CATS.map(c=>opt(c,catLabel(c))).join('');fc2.value=v||CATS[0];}
-  const fco=document.getElementById('f-code');if(fco){const v=fco.value;fco.innerHTML=opt('',L('全部編碼','All codes','គ្រប់លេខកូដ'))+opt('AOA','AOA – '+L('辦公','Office','ការិយាល័យ'))+opt('AHA','AHA – '+L('宿舍／車輛','Dorm / vehicle','អន្តេវាសិកដ្ឋាន / យានយន្ត'));fco.value=v;}
+  const fco=document.getElementById('f-code');if(fco){const v=assetMv(fco);fco.innerHTML=opt('',L('全部編碼','All codes','គ្រប់លេខកូដ'))+opt('AOA','AOA – '+L('辦公','Office','ការិយាល័យ'))+opt('AHA','AHA – '+L('宿舍／車輛','Dorm / vehicle','អន្តេវាសិកដ្ឋាន / យានយន្ត'));fco.value=v;}
   const fct=document.getElementById('f-ct');if(fct){const v=fct.value;fct.innerHTML=opt('AOA','AOA – '+L('辦公資產','Office asset','ទ្រព្យការិយាល័យ'))+opt('AHA','AHA – '+L('宿舍／車輛','Dorm / vehicle','អន្តេវាសិកដ្ឋាន / យានយន្ត'));fct.value=v||'AOA';}
   const fzn=document.getElementById('f-zn');if(fzn){const v=fzn.value;fzn.innerHTML=ZN_KEYS.map(z=>opt(z,znLabel(z))).join('');fzn.value=v||'factory';}
-  const fst=document.getElementById('f-st');if(fst){const v=fst.value;fst.innerHTML=opt('',L('全部狀態','All status','គ្រប់ស្ថានភាព'))+ST_KEYS.map(k=>opt(k,stLabel(k))).join('');fst.value=v;}
+  const fst=document.getElementById('f-st');if(fst){const v=assetMv(fst);fst.innerHTML=opt('',L('全部狀態','All status','គ្រប់ស្ថានភាព'))+ST_KEYS.map(k=>opt(k,stLabel(k))).join('');assetSetMv(fst,v);}
   const fst2=document.getElementById('f-st2');if(fst2){const v=fst2.value;fst2.innerHTML=ST_KEYS.map(k=>opt(k,stLabel(k))).join('');fst2.value=v||'active';}
   const lt=document.getElementById('log-type');if(lt){const v=lt.value;lt.innerHTML=opt('',L('全部類型','All types','គ្រប់ប្រភេទ'))+Object.keys(HIST_TYPES).map(k=>opt(k,histTypeLabel(k))).join('');lt.value=v;}
 }
@@ -889,12 +892,12 @@ function updateZone(){
 // ════════════════════════════════
 function getFiltered(){
   const q=(document.getElementById('q')?.value||'').toLowerCase();
-  const fc=document.getElementById('f-cat')?.value||'';
-  const fco=document.getElementById('f-code')?.value||'';
-  const fs=document.getElementById('f-st')?.value||'';
+  const fc=assetMv('f-cat');
+  const fco=assetMv('f-code');
+  const fs=assetMv('f-st');
   return assets.filter(a=>{
     const mq=!q||[a.code,a.name,a.brand,a.model,a.user,a.location,a.color,a.size,a.remark,catLabel(a.category)].some(v=>v&&String(v).toLowerCase().includes(q));
-    return (!assetViewFilter||assetViewFilter(a))&&mq&&(!curZone||a.zone===curZone)&&(!fc||catCode(a.category)===fc)&&(!fco||String(a.code||'').startsWith(fco))&&(!fs||a.status===fs);
+    return (!assetViewFilter||assetViewFilter(a))&&mq&&(!curZone||a.zone===curZone)&&(!fc.length||fc.includes(catCode(a.category)))&&(!fco.length||fco.some(p=>String(a.code||'').startsWith(p)))&&(!fs.length||fs.includes(a.status));
   }).sort((a,b)=>{let va=a[sc]||'',vb=b[sc]||'';if(sc==='qty'||sc==='unitPrice'){va=+va;vb=+vb}return va<vb?-sd:va>vb?sd:0});
 }
 function render(){
@@ -908,7 +911,7 @@ function render(){
   if(typeof window.renderAssetInlineAnalysis==='function')window.renderAssetInlineAnalysis();
   cacheAssetView();
 }
-function assetFilterBy(label,fn){if(!assetGuardReady())return;setZone('');for(const id of ['q','f-cat','f-code','f-st']){const el=document.getElementById(id);if(el)el.value='';}assetViewFilter=fn;const n=document.getElementById('asset-filter-notice');n.hidden=false;n.innerHTML='<b>'+esc(label)+'</b> <button type="button" onclick="assetClearFilter()">✕ '+esc(L('清除篩選','Clear filter','លុបតម្រង'))+'</button>';render();(document.getElementById(matchMedia('(max-width:768px)').matches?'cgrid':'tbod'))?.scrollIntoView({block:'start',behavior:'instant'});}
+function assetFilterBy(label,fn){if(!assetGuardReady())return;setZone('');for(const id of ['q','f-cat','f-code','f-st']){const el=document.getElementById(id);if(el){if(el.multiple)assetSetMv(el,[]);else el.value='';}}assetViewFilter=fn;const n=document.getElementById('asset-filter-notice');n.hidden=false;n.innerHTML='<b>'+esc(label)+'</b> <button type="button" onclick="assetClearFilter()">✕ '+esc(L('清除篩選','Clear filter','លុបតម្រង'))+'</button>';render();(document.getElementById(matchMedia('(max-width:768px)').matches?'cgrid':'tbod'))?.scrollIntoView({block:'start',behavior:'instant'});}
 function assetClearFilter(){assetViewFilter=null;document.getElementById('asset-filter-notice').hidden=true;render();}
 function renderStats(){
   const box=document.getElementById('stats-bar');if(!box)return;
@@ -1796,7 +1799,7 @@ if(typeof GC!=='undefined'&&GC.storage&&GC.storage.ready)GC.storage.ready.then(b
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureAssetUi);else{ensureAssetUi();if(typeof applyStatic==='function')applyStatic();}
   /* ?cat=kitchen_equipment 之類：從清潔頁的清冊按鈕進來，先篩好那一類 */
-  setTimeout(function(){try{var c=new URLSearchParams(location.search).get('cat');var fc=document.getElementById('f-cat');if(c&&fc&&CATS.indexOf(c)>=0){fc.value=c;if(typeof render==='function')render()}if(new URLSearchParams(location.search).get('smartphoto')==='1')assetSmartPhotos()}catch(e){}},1200);
+  setTimeout(function(){try{var c=new URLSearchParams(location.search).get('cat');var fc=document.getElementById('f-cat');if(c&&fc&&CATS.indexOf(c)>=0){assetSetMv(fc,[c]);if(typeof render==='function')render()}if(new URLSearchParams(location.search).get('smartphoto')==='1')assetSmartPhotos()}catch(e){}},1200);
   if(window.GC&&GC.storage&&GC.storage.ready)GC.storage.ready.then(hydrateAsset);else hydrateAsset();
   window.ASSET_V29={tombstones,setTombstones,addTombstone,normalizeCode,isFormalCode,hasRealName,cleanupMalformed,queueCleanupSync};
 })();
@@ -2110,5 +2113,6 @@ var AC_TG_CHAT_DEFAULT  = '-5113064563';
 })();</script>
 <script src="https://saintdou-weng.github.io/PSJERP/vrt-ac-look-v1.js?v=20261210.1"></script>
 <script>(function(){const id=new URLSearchParams(location.search).get('asset');if(!id)return;let n=0;const t=setInterval(()=>{n++;if(typeof assetReady!=='undefined'&&assetReady&&!assetPreview&&window.ASSET_ITEM_PAGE){const matches=assets.filter(a=>String(a.code)===id);if(matches.length===1){clearInterval(t);openDetail(id);return}}if(n>=80){clearInterval(t);toast(L('找不到唯一的資產，請確認編號及資料同步','No unique asset found; check code and sync','រកមិនឃើញទ្រព្យ'),'err')}},250)})();</script>
+<script src="https://saintdou-weng.github.io/ac-ga-exp/shared/vrt-multi-filter.js?v=20261215.asset"></script><script>window.VRTMulti&&VRTMulti.auto()</script>
 </body>
 </html>
