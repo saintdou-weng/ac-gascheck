@@ -2847,6 +2847,32 @@ function dormInspReport(opt,loc){
   const numbered=G.number(pages);
   return {text:numbered.join('\n\n'),pages:numbered,photos};
 }
+/* Local dorm movement and current roster chart: read-only, no approval side effects. */
+function dormLocalSummaryStats(apps,residents,today){
+  const idOf=r=>String(r&&r.idNo||'').trim().replace(/^0+(?=\d)/,'');
+  const current=new Map(),ins=new Set(),outs=new Set();
+  (residents||[]).forEach(r=>{const id=idOf(r);if(!id||r._deleted)return;const old=current.get(id);if(!old||(!dormGenderCode(old.gender)&&dormGenderCode(r.gender)))current.set(id,r);});
+  (apps||[]).forEach(r=>{
+    const id=idOf(r),date=String(r&&r.date||'').slice(0,10);
+    if(!r||r._deleted||!id||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today||dormStatusCode(r.status)!=='approved'||r.source==='roster_import')return;
+    const type=dormTypeCode(r.type);if(type==='in')ins.add(id);else if(type==='out')outs.add(id);
+  });
+  let male=0,female=0;current.forEach(r=>{const g=dormGenderCode(r.gender);if(g==='Male')male++;else if(g==='Female')female++;});
+  return {moveIn:ins.size,moveOut:outs.size,total:current.size,male,female,unknown:current.size-male-female};
+}
+function dormLocalSummaryChart(S,lang,periodLabel,today){
+  if(typeof ACChart==='undefined'||!ACChart||typeof ACChart.render!=='function')return '';
+  try{
+    const t=(zh,en,km)=>lang==='bi'?zh+' · '+en:lang==='en'?en:lang==='km'?km:lang==='en_km'?en+' · '+km:zh;
+    const C={in:'#2e9c6a',out:'#e35d5b',male:'#2b8fbd',female:'#a26ac7',unknown:'#87949c'};
+    const blocks=[
+      {type:'stats',items:[{label:t('本期搬入人數','Moved in (people)','អ្នកចូលស្នាក់នៅ'),value:String(S.moveIn),color:C.in},{label:t('本期搬出人數','Moved out (people)','អ្នកចាកចេញ'),value:String(S.moveOut),color:C.out},{label:t('目前在住','Current residents','អ្នកស្នាក់នៅបច្ចុប្បន្ន'),value:String(S.total),color:C.male}]},
+      {type:'bars',title:t('本期已核可入住／搬出','Approved moves in period','ការចូល/ចេញដែលបានអនុម័ត'),items:[{label:t('搬入','Move-in','ចូល'),value:S.moveIn,color:C.in},{label:t('搬出','Move-out','ចេញ'),value:S.moveOut,color:C.out}]},
+      {type:'donut',title:t('目前在住男女比例','Current gender mix','សមាមាត្រប្រុសស្រី'),items:[{label:t('男','Male','ប្រុស'),value:S.male,color:C.male},{label:t('女','Female','ស្រី'),value:S.female,color:C.female},{label:t('未填','Unknown','មិនបានបញ្ជាក់'),value:S.unknown,color:C.unknown}],center:String(S.total),centerSub:t('人','people','នាក់')}
+    ];
+    return ACChart.render({title:t('VRT 當地宿舍住宿統計','VRT Local dorm occupancy','ស្ថិតិអន្តេវាសិកដ្ឋានក្នុងស្រុក VRT'),subtitle:String(periodLabel||'')+' · '+t('在住截至','Roster as of','បញ្ជីគិតត្រឹម')+' '+today,theme:'green',width:1080,blocks,footer:t('已核可申請按工號計人；在住依本地宿舍名冊','Approved moves: unique employee IDs; current: local roster','រាប់តាមលេខបុគ្គលិក និងបញ្ជីស្នាក់នៅក្នុងស្រុក')})||'';
+  }catch(e){return '';}
+}
 function buildDormTelegram(opt){
   opt=opt||{};
   const _sc=dormScopeOf(opt.scope);
@@ -2909,7 +2935,14 @@ function buildDormTelegram(opt){
   if(decided.length&&(day||decided.length<=4)){lines.push(sec('✔',lb('本期已決定','Decided this period','បានសម្រេចក្នុងរយៈពេលនេះ')+' · '+decided.length));decided.forEach(r=>lines.push((dormStatusCode(r.status)==='approved'?'• ✅ ':'• ❌ ')+dormTgAppLine(r,lang,false).slice(2)));}
   if(!apps.length&&!insps.length&&!viols.length&&!pending.length)lines.push('\nℹ️ '+lb('這段期間沒有紀錄','No records in this period','គ្មានកំណត់ត្រាក្នុងរយៈពេលនេះ'));
   const photos=[];
-  /* 第 1 張＝摘要圖（有巡查才畫，畫不出來就跳過），之後接異常房間照片，合計 ≤ 5 張 */
+  /* 住宿統計沿用現有圖表引擎；巡查專用/違規報告不混入住宿資料。 */
+  if(part!=='viol'){
+    const local=dormLocalSummaryStats(apps,roster.list(),today_str());
+    txt+='\n🏘️ '+lb('當地宿舍','Local dorm','អន្តេវាសិកដ្ឋានក្នុងស្រុក')+' · '+lb('本期已核可搬入','Approved move-in','ចូលបានអនុម័ត')+' <b>'+local.moveIn+'</b> · '+lb('搬出','Move-out','ចេញ')+' <b>'+local.moveOut+'</b> · '+lb('目前在住','Current residents','អ្នកស្នាក់នៅ')+' <b>'+local.total+'</b> · 👨 '+local.male+' · 👩 '+local.female+(local.unknown?' · '+lb('未填性別','Gender unknown','មិនបានបញ្ជាក់ភេទ')+' '+local.unknown:'');
+    const localChart=dormLocalSummaryChart(local,lang,dormTgPeriodLabel(period,ref,lang),today_str());
+    if(localChart)photos.push(localChart);
+  }
+  /* 巡查圖與異常照片保留既有最多五張規則。 */
   const chart=insps.length?dormSummaryChart(inspStats,lang,dormTgPeriodLabel(period,ref,lang)):'';
   if(chart)photos.push(chart);
   badRooms.forEach(x=>x.photos.forEach(p=>{if(/^(data:image\/|https?:\/\/)/i.test(String(p))&&!photos.includes(p)&&photos.length<5)photos.push(p);}));
