@@ -445,8 +445,8 @@ table tr:last-child td { border-bottom: none; }
       </div>
       <input type="month" id="filter-month" onchange="renderList()" style="display:none">
       <input type="text" id="filter-search" placeholder="🔍" oninput="renderList()" style="width:160px">
-      <select id="filter-dept" onchange="renderList()"><option value=""></option></select>
-      <select id="filter-status" onchange="renderList()"><option value=""></option></select>
+      <select id="filter-dept" multiple data-vrt-multi onchange="renderList()"><option value=""></option></select>
+      <select id="filter-status" multiple data-vrt-multi onchange="renderList()"><option value=""></option></select>
       <div class="btn-group" style="margin-left:auto">
         <button class="btn btn-outline btn-sm" onclick="exportExcel()">⬇️ <span data-i18n="export_excel">匯出 Excel</span></button>
         <button class="btn btn-success btn-sm" onclick="sendToTelegram()">✈️ <span data-i18n="send_tg">發送 Telegram</span></button>
@@ -702,8 +702,8 @@ function setLang(l) {
 function applyKeyStaticLanguage(){
   document.title = t('app_title') + ' · VRT';
   const search=document.getElementById('filter-search'); if(search) search.placeholder=t('search_ph');
-  const fd=document.getElementById('filter-dept'); if(fd){const v=fd.value;fd.innerHTML='<option value="">'+kesc(t('all_depts'))+'</option>'+DEPTS.map(d=>'<option value="'+d+'">'+kesc(deptLabel(d))+'</option>').join('');fd.value=v;}
-  const fs=document.getElementById('filter-status'); if(fs){const v=fs.value;fs.innerHTML='<option value="">'+kesc(t('all_status'))+'</option>'+['outstanding','returned','lost'].map(k=>'<option value="'+k+'">'+kesc(t('status_'+k))+'</option>').join('');fs.value=v;}
+  const fd=document.getElementById('filter-dept'); if(fd){const v=gcMv(fd);fd.innerHTML='<option value="">'+kesc(t('all_depts'))+'</option>'+DEPTS.map(d=>'<option value="'+d+'">'+kesc(deptLabel(d))+'</option>').join('');gcSetMv(fd,v);}
+  const fs=document.getElementById('filter-status'); if(fs){const v=gcMv(fs);fs.innerHTML='<option value="">'+kesc(t('all_status'))+'</option>'+['outstanding','returned','lost'].map(k=>'<option value="'+k+'">'+kesc(t('status_'+k))+'</option>').join('');gcSetMv(fs,v);}
 }
 if(typeof window!=='undefined'&&window.addEventListener) window.addEventListener('gc:langchange', e => { const l=e&&e.detail&&e.detail.lang; if(l&&l!==lang) setLang(l); });
 
@@ -784,10 +784,10 @@ function filterRecords() {
       return true;
     });
   }
-  const dept = document.getElementById('filter-dept').value;
-  if(dept) rs = rs.filter(r => deptCode(r.dept) === dept);
-  const status = document.getElementById('filter-status').value;
-  if(status) rs = rs.filter(r => getStatus(r) === status);
+  const dept = gcMv('filter-dept');
+  if(dept.length) rs = rs.filter(r => dept.includes(deptCode(r.dept)));
+  const status = gcMv('filter-status');
+  if(status.length) rs = rs.filter(r => status.includes(getStatus(r)));
   const q = document.getElementById('filter-search').value.toLowerCase();
   if(q) rs = rs.filter(r => (Object.values(r).join(' ')+' '+deptLabel(r.dept)+' '+keyTypeLabelIn(r.key_type)).toLowerCase().includes(q));
   return rs;
@@ -798,6 +798,9 @@ function getStatus(r) {
   return 'outstanding';
 }
 function statusBadge(st){ return st === 'returned' ? `<span class="badge badge-in">✓ ${kesc(t('status_returned'))}</span>` : st === 'lost' ? `<span class="badge badge-late">🚨 ${kesc(t('status_lost'))}</span>` : `<span class="badge badge-out">⏳ ${kesc(t('status_outstanding'))}</span>`; }
+/* D58 multi filters: empty selection = no limit */
+function gcMv(el){if(typeof el==='string')el=document.getElementById(el);if(!el)return[];if(!el.multiple)return(el.value&&el.value!=='all')?[el.value]:[];return Array.from(el.selectedOptions||[]).map(o=>o.value).filter(v=>v!==''&&v!=='all');}
+function gcSetMv(el,vals){if(!el)return;const set=new Set(vals||[]);Array.from(el.options).forEach(o=>{o.selected=o.value!==''&&set.has(o.value);});if(el._vrtMfRepaint)el._vrtMfRepaint();}
 function renderList() {
   const rs = filterRecords();
   const wrap = document.getElementById('record-table-wrap');
@@ -1928,5 +1931,6 @@ function keyMergeImport(cur,rows){
 .stat-card::before{height:3px!important}
 </style>
 <script src="./vrt-photo-panel-v1.js?v=20261210.3"></script>
+<script src="https://saintdou-weng.github.io/ac-ga-exp/shared/vrt-multi-filter.js?v=20261215.gc"></script><script>window.VRTMulti&&VRTMulti.auto()</script>
 </body>
 </html>
