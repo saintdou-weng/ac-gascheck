@@ -2864,7 +2864,7 @@ function dormLocalSummaryChart(S,lang,periodLabel,today){
   if(typeof ACChart==='undefined'||!ACChart||typeof ACChart.render!=='function')return '';
   try{
     const t=(zh,en,km)=>lang==='bi'?zh+' · '+en:lang==='en'?en:lang==='km'?km:lang==='en_km'?en+' · '+km:zh;
-    const C={in:'#2e9c6a',out:'#e35d5b',male:'#2b8fbd',female:'#a26ac7',unknown:'#87949c'};
+    const C={in:'#2e9c6a',out:'#e35d5b',male:'#5aa9e6',female:'#f08a9a',unknown:'#87949c'};/* Paul: male light blue, female light red, never the same colour */
     const blocks=[
       {type:'stats',items:[{label:t('本期搬入人數','Moved in (people)','អ្នកចូលស្នាក់នៅ'),value:String(S.moveIn),color:C.in},{label:t('本期搬出人數','Moved out (people)','អ្នកចាកចេញ'),value:String(S.moveOut),color:C.out},{label:t('目前在住','Current residents','អ្នកស្នាក់នៅបច្ចុប្បន្ន'),value:String(S.total),color:C.male}]},
       {type:'bars',title:t('本期已核可入住／搬出','Approved moves in period','ការចូល/ចេញដែលបានអនុម័ត'),items:[{label:t('搬入','Move-in','ចូល'),value:S.moveIn,color:C.in},{label:t('搬出','Move-out','ចេញ'),value:S.moveOut,color:C.out}]},
@@ -2938,7 +2938,7 @@ function buildDormTelegram(opt){
   /* 住宿統計沿用現有圖表引擎；巡查專用/違規報告不混入住宿資料。 */
   if(part!=='viol'){
     const local=dormLocalSummaryStats(apps,roster.list(),today_str());
-    txt+='\n🏘️ '+lb('當地宿舍','Local dorm','អន្តេវាសិកដ្ឋានក្នុងស្រុក')+' · '+lb('本期已核可搬入','Approved move-in','ចូលបានអនុម័ត')+' <b>'+local.moveIn+'</b> · '+lb('搬出','Move-out','ចេញ')+' <b>'+local.moveOut+'</b> · '+lb('目前在住','Current residents','អ្នកស្នាក់នៅ')+' <b>'+local.total+'</b> · 👨 '+local.male+' · 👩 '+local.female+(local.unknown?' · '+lb('未填性別','Gender unknown','មិនបានបញ្ជាក់ភេទ')+' '+local.unknown:'');
+    txt+='\n🏘️ '+lb('當地宿舍','Local dorm','អន្តេវាសិកដ្ឋានក្នុងស្រុក')+' · '+lb('本期已核可搬入','Approved move-in','ចូលបានអនុម័ត')+' <b>'+local.moveIn+'</b> · '+lb('搬出','Move-out','ចេញ')+' <b>'+local.moveOut+'</b> · '+lb('目前在住','Current residents','អ្នកស្នាក់នៅ')+' <b>'+local.total+'</b> · 🚹 '+local.male+' · 🚺 '+local.female+(local.unknown?' · '+lb('未填性別','Gender unknown','មិនបានបញ្ជាក់ភេទ')+' '+local.unknown:'');
     const localChart=dormLocalSummaryChart(local,lang,dormTgPeriodLabel(period,ref,lang),today_str());
     if(localChart)photos.push(localChart);
   }
