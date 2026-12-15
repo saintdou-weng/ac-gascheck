@@ -463,12 +463,12 @@ tbody tr:hover{background:var(--bg);}
 <div class="pnl" id="pnl-alert">
   <div class="cbar">
     <span class="clbl" id="i-filter3">篩選</span>
-    <select id="alzone" onchange="renderAlert()" style="width:155px"><option value="all">全部區域</option></select>
+    <select id="alzone" multiple data-vrt-multi onchange="renderAlert()" style="width:155px"><option value="">全部區域</option></select>
     <input type="date" id="alfrom" onchange="renderAlert()" style="width:135px">
     <span class="muted">→</span>
     <input type="date" id="alto" onchange="renderAlert()" style="width:135px">
-    <select id="alsev" onchange="renderAlert()" style="width:120px">
-      <option value="all" id="i-allsev">全部等級</option>
+    <select id="alsev" multiple data-vrt-multi onchange="renderAlert()" style="width:120px">
+      <option value="" id="i-allsev">全部等級</option>
       <option value="crit" id="i-crit">嚴重</option>
       <option value="warn" id="i-warn">警告</option>
     </select>
@@ -1817,14 +1817,16 @@ function resetZones(){confirmAction(T('crstzone'),()=>{setZ(JSON.parse(JSON.stri
 // ══════════════════════════════════════════
 // ALERTS
 // ══════════════════════════════════════════
+/* D58 multi filters: empty selection = no limit */
+function gcMv(el){if(typeof el==='string')el=document.getElementById(el);if(!el)return[];if(!el.multiple)return(el.value&&el.value!=='all')?[el.value]:[];return Array.from(el.selectedOptions||[]).map(o=>o.value).filter(v=>v!==''&&v!=='all');}
+function gcSetMv(el,vals){if(!el)return;const set=new Set(vals||[]);Array.from(el.options).forEach(o=>{o.selected=o.value!==''&&set.has(o.value);});if(el._vrtMfRepaint)el._vrtMfRepaint();}
 function renderAlert(){
-  const zf=document.getElementById('alzone').value,sf=document.getElementById('alsev').value;
+  const zf=gcMv('alzone'),sf=gcMv('alsev');
   const af=document.getElementById('alfrom').value,at2=document.getElementById('alto').value;
   let recs=getR().filter(r=>isAnom(r));
-  if(zf!=='all')recs=recs.filter(r=>r.z===zf);
+  if(zf.length)recs=recs.filter(r=>zf.includes(r.z));
   if(af)recs=recs.filter(r=>r.d>=af);if(at2)recs=recs.filter(r=>r.d<=at2);
-  if(sf==='crit')recs=recs.filter(r=>isCrit(r));
-  if(sf==='warn')recs=recs.filter(r=>!isCrit(r));
+  if(sf.length)recs=recs.filter(r=>sf.includes(isCrit(r)?'crit':'warn'));
   recs.sort((a,b)=>b.d.localeCompare(a.d));
   const zones=getZ();
   updBadge();
@@ -3115,7 +3117,7 @@ function popSelects(){
   const zoneOpts=allOpt+zones.map(z=>`<option value="${z.id}">${znm(z)}</option>`).join('');
   ['hzone','azone','alzone','hzone2','ov-zone'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
-    const prev=el.value;el.innerHTML=zoneOpts;try{el.value=prev;}catch(e){}
+    if(el.multiple){const pv=gcMv(el);el.innerHTML=zoneOpts.replace('value="all"','value=""');gcSetMv(el,pv);return;}const prev=el.value;el.innerHTML=zoneOpts;try{el.value=prev;}catch(e){}
   });
   const perOpts=`<option value="all">${T('allp')}</option><option value="morning">${T('am')}</option><option value="afternoon">${T('pm')}</option>`;
   ['hperiod','hperiod2'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const prev=el.value;el.innerHTML=perOpts;try{el.value=prev;}catch(e){}});
@@ -3324,4 +3326,5 @@ function markTemperatureTelegramSent(ctx){
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js?v=20261210.1" defer></script>
 <script src="ui-motion.js?v=20261209.1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-section-fold-v1.js?v=20261212.3" defer></script>
+<script src="https://saintdou-weng.github.io/ac-ga-exp/shared/vrt-multi-filter.js?v=20261215.gc"></script><script>window.VRTMulti&&VRTMulti.auto()</script>
 </body></html>
