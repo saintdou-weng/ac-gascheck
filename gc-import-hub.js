@@ -3,12 +3,13 @@
  * 系統依檔名、分頁名、表頭判斷是哪個模組（判不出來才問一次），再用「該模組頁自己的智慧匯入」（GC.import，同一套解析與去重）匯入：
  * 其他模組在背景開該頁跑；本頁的模組直接在本頁跑。同一個檔（內容 SHA-256 相同）再丟＝0 新增。
  * 匯完等該模組上雲完成，再問要不要「✈️ 發摘要」／「✅ 核可」（開模組頁的 Telegram 視窗，先預覽再按發送）。
- * 照片／PDF：GASCheck 目前沒有單據辨識，先提示之後補。 */
+ * 照片／PDF（2026-12-16）：當紙本表單處理——選是哪種表（溫濕度紀錄、每日清潔檢查），共用辨識引擎逐列核對後轉成該模組讀得懂的 Excel，
+ *   再走上面同一條路匯入（同一套去重與上雲）；同一張照片再丟會提示已匯入過。簽名、檢查人不讀。 */
 (function (g) {
   'use strict';
   var GC = g.GC; if (!GC || GC.importHub) return;
   var I18 = GC.i18n, L = GC.L, esc = GC.util.escapeHtml;
-  var LOG_KEY = 'ac_gc_import_log_v1', LIB_SRC = 'gc-files.min.js?v=20261022a', XLSX_SRC = 'tests/vendor/xlsx.full.min.js', XLSX_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  var LOG_KEY = 'ac_gc_import_log_v1', LIB_SRC = 'gc-files.min.js?v=20261022a', PAPER_SRC = 'gc-paper-v1.js?v=20261216', XLSX_SRC = 'tests/vendor/xlsx.full.min.js', XLSX_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
   var TOOLS = {
     asset:       { ic:'📦', page:'ac_gascheck_asset_v2.html',       zh:'資產管理', en:'Assets',      km:'ទ្រព្យសម្បត្តិ' },
     dormitory:   { ic:'🏠', page:'ac_gascheck_dormitory_v2.html',   zh:'宿舍管理', en:'Dormitory',   km:'អន្តេវាសិកដ្ឋាន' },
@@ -108,7 +109,7 @@
       return;
     }
     if (isExcel(ext)) { out.push({ file:file, via:via }); return; }
-    if (isPhoto(ext) || ext === 'pdf') { out.push({ file:file, via:via, unsupported:L('照片／PDF 的單據辨識下一階段提供（請先丟 Excel）', 'Photo / PDF recognition comes in the next stage (use Excel for now)', 'រូបថត/PDF នឹងមានពេលក្រោយ') }); return; }
+    if (isPhoto(ext) || ext === 'pdf') { out.push({ file:file, via:via, paper:true }); return; }
     out.push({ file:file, via:via, unsupported:L('不支援的檔案類型', 'Unsupported file type', 'ប្រភេទឯកសារមិនគាំទ្រ') + ' .' + ext });
   }
   function readCtx(name, wb) {
@@ -205,6 +206,12 @@
       var x = expanded[j], it = { id:++self.seq, name:x.file.name, via:x.via || '', size:x.file.size, file:x.file, state:'detect', msg:'', on:false, tool:'', cands:[], month:'' };
       self.items.push(it); self.render();
       if (x.unsupported) { it.state = 'skip'; it.msg = x.unsupported; self.render(); continue; }
+      if (x.paper) {
+        try { it.hash = await hashOf(await x.file.arrayBuffer()); } catch (_) {}
+        it.paper = true; it.state = 'paper'; it.msg = L('照片／PDF：按「📝 轉成紙本表單」逐列核對，核對完才會匯入', 'Photo / PDF: tap “📝 Read paper form”, check each row, then import', 'រូបថត/PDF៖ ចុច “📝 អានទម្រង់ក្រដាស” ពិនិត្យរួចនាំចូល');
+        var prevP = it.hash && log[it.hash]; if (prevP) it.msg = L('這張照片 ' + when(prevP.at) + ' 已轉過並匯入（' + toolName(prevP.tool) + '）。再轉一次，該模組仍會用自己的重複檢查', 'This photo was converted and imported ' + when(prevP.at) + ' (' + toolName(prevP.tool) + '). Converting again still runs the module’s own duplicate check', 'បាននាំចូលរួច ' + when(prevP.at));
+        self.render(); continue;
+      }
       try {
         var buf = await x.file.arrayBuffer(); it.hash = await hashOf(buf);
         await xlsx(); var wb = XLSX.read(new Uint8Array(buf), { type:'array', cellDates:false, raw:true, sheetRows:400 }); var ctx = readCtx(it.name, wb); it.month = bestMonth(ctx);
@@ -218,6 +225,22 @@
       } catch (e) { it.state = 'err'; it.msg = L('讀不到檔案：', 'Cannot read: ', 'អានមិនបាន: ') + String(e && e.message || e); }
       self.render();
     }
+  };
+  Hub.prototype.paper = async function (id) {
+    var self = this, it = self.items.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!it || self.busy || it.state !== 'paper') return;
+    self.busy = true; it.msg = L('讀取中…', 'Reading…', 'កំពុងអាន…'); self.render();
+    try {
+      await xlsx(); await loadScript(PAPER_SRC, function () { return !!g.GCPaper; });
+      var out = await g.GCPaper.review(it.file, {});
+      if (!out) { it.msg = L('沒有存任何列（未匯入）。可以再按一次重新核對', 'No rows kept (nothing imported). Tap again to review again', 'មិនបានរក្សាទុក'); return; }
+      var orig = it.name;
+      it.file = new File([out.u8], out.name, { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      it.name = out.name; it.size = out.u8.length; it.via = (it.via ? it.via + ' › ' : '') + '📝 ' + orig; it.tool = out.module; it.state = 'ready'; it.on = true;
+      var m = (out.name.match(/(\d{4}-\d{2})-\d{2}/) || [])[1]; if (m) it.month = m;
+      it.msg = L('紙本表單已核對 ' + out.rows + ' 列並轉成 Excel；按「匯入勾選」交給 ', 'Paper form checked: ' + out.rows + ' row(s) converted to Excel; tap Import to hand it to ', 'បានពិនិត្យ ' + out.rows + ' ជួរ → ') + toolName(out.module);
+    } catch (e) { it.msg = '❌ ' + String(e && e.message || e); }
+    finally { self.busy = false; self.render(); }
   };
   Hub.prototype.run = async function () {
     var self = this; if (self.busy) return;
@@ -268,14 +291,16 @@
     var self = this, r = self.root; if (!r) return;
     var any = self.items.length, canRun = !self.busy && self.items.some(function (it) { return it.on && it.tool; });
     var html = '<div class="ihub-drop" data-drop tabindex="0" role="button"><b>⇧ ' + esc(L('把檔案拖進來，或點這裡選檔（可多檔）', 'Drop files here or tap to choose (multiple OK)', 'ទម្លាក់ឯកសារ ឬចុចជ្រើស')) + '</b>' +
-      '<small>' + esc(L('Excel／CSV、Outlook .msg／.eml（自動取附件）、zip（自動解開）。系統自己判斷模組，判不出來才問。同一個檔再丟＝0 新增。', 'Excel/CSV, Outlook .msg/.eml (attachments taken), zip (unpacked). The module is detected automatically; you are asked only when unsure. Dropping the same file again = 0 new.', 'Excel/CSV, .msg/.eml, zip។ ប្រព័ន្ធកំណត់ម៉ូឌុលដោយស្វ័យប្រវត្តិ។')) + '</small>' +
-      '<input type="file" multiple hidden data-file accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.msg,.eml,.zip,.pdf,image/*"></div>';
+      '<small>' + esc(L('Excel／CSV、Outlook .msg／.eml（自動取附件）、zip（自動解開）；照片／PDF 的紙本溫濕度表、清潔檢查表會先逐列核對。系統自己判斷模組，判不出來才問。同一個檔再丟＝0 新增。', 'Excel/CSV, Outlook .msg/.eml (attachments taken), zip (unpacked); photos / PDFs of paper temperature or cleaning forms are checked row by row first. The module is detected automatically; you are asked only when unsure. Dropping the same file again = 0 new.', 'Excel/CSV, .msg/.eml, zip។ ប្រព័ន្ធកំណត់ម៉ូឌុលដោយស្វ័យប្រវត្តិ។')) + '</small>' +
+      '<input type="file" multiple hidden data-file accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.msg,.eml,.zip,.pdf,image/*"></div>' +
+      '<div class="ihub-bar" style="justify-content:flex-start"><button type="button" class="ihub-btn sm" data-campaper' + (self.busy ? ' disabled' : '') + '>📝 ' + esc(L('拍紙本表單（溫濕度、清潔檢查）', 'Photo of a paper form (temperature, cleaning check)', 'ថតទម្រង់ក្រដាស')) + '</button><input type="file" hidden data-cam accept="image/*" capture="environment"></div>';
     if (any) {
       html += '<div class="ihub-list">' + self.items.map(function (it) {
         var dest = '';
-        if (it.state !== 'skip' && it.state !== 'err' && it.state !== 'detect') dest = '<select data-dest="' + it.id + '"' + (self.busy ? ' disabled' : '') + '><option value=""' + (!it.tool ? ' selected' : '') + '>' + esc(L('— 選擇模組 —', '— choose module —', '— ជ្រើស —')) + '</option>' + ORDER.map(function (t) { return '<option value="' + t + '"' + (it.tool === t ? ' selected' : '') + '>' + esc(toolName(t)) + '</option>'; }).join('') + '</select>';
-        var cls = it.state === 'ok' ? 'ok' : it.state === 'err' ? 'err' : it.state === 'run' ? 'run' : it.state === 'done-before' ? 'dup' : it.state === 'ask' ? 'ask' : '';
-        return '<div class="ihub-row ' + cls + '"><input type="checkbox" data-on="' + it.id + '"' + (it.on ? ' checked' : '') + ((self.busy || it.state === 'skip' || it.state === 'err' || it.state === 'run' || it.state === 'ok') ? ' disabled' : '') + '>' +
+        if (it.state === 'paper') dest = '<button type="button" class="ihub-btn sm" data-paper="' + it.id + '"' + (self.busy ? ' disabled' : '') + '>📝 ' + esc(L('轉成紙本表單', 'Read paper form', 'អានទម្រង់ក្រដាស')) + '</button>';
+        else if (it.state !== 'skip' && it.state !== 'err' && it.state !== 'detect') dest = '<select data-dest="' + it.id + '"' + (self.busy ? ' disabled' : '') + '><option value=""' + (!it.tool ? ' selected' : '') + '>' + esc(L('— 選擇模組 —', '— choose module —', '— ជ្រើស —')) + '</option>' + ORDER.map(function (t) { return '<option value="' + t + '"' + (it.tool === t ? ' selected' : '') + '>' + esc(toolName(t)) + '</option>'; }).join('') + '</select>';
+        var cls = it.state === 'paper' ? 'ask' : it.state === 'ok' ? 'ok' : it.state === 'err' ? 'err' : it.state === 'run' ? 'run' : it.state === 'done-before' ? 'dup' : it.state === 'ask' ? 'ask' : '';
+        return '<div class="ihub-row ' + cls + '"><input type="checkbox" data-on="' + it.id + '"' + (it.on ? ' checked' : '') + ((self.busy || it.state === 'skip' || it.state === 'err' || it.state === 'run' || it.state === 'ok' || it.state === 'paper') ? ' disabled' : '') + '>' +
           '<div class="ihub-name">' + esc(it.name) + '<small>' + (it.via ? esc(it.via) + ' · ' : '') + kb(it.size || 0) + (it.month ? ' · 📅 ' + it.month : '') + '</small></div>' + dest + (it.msg ? '<div class="ihub-msg ' + cls + '">' + esc(it.msg) + '</div>' : '') + '</div>';
       }).join('') + '</div>';
       html += '<div class="ihub-bar"><button type="button" class="ihub-btn gray" data-clear' + (self.busy ? ' disabled' : '') + '>🧹 ' + esc(L('清除清單', 'Clear', 'សម្អាត')) + '</button><button type="button" class="ihub-btn" data-run' + (canRun ? '' : ' disabled') + '>' + (self.busy ? '⏳ ' + esc(L('匯入中…', 'Importing…', 'កំពុងនាំចូល…')) : '⇧ ' + esc(L('匯入勾選的', 'Import ticked', 'នាំចូលដែលបានធីក'))) + '</button></div>';
@@ -287,6 +312,10 @@
     drop.onclick = function (e) { if (e.target !== inp) inp.click(); };
     drop.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
     inp.onchange = function () { self.addFiles(inp.files); inp.value = ''; };
+    var cam = r.querySelector('[data-cam]'), camBtn = r.querySelector('[data-campaper]');
+    if (camBtn) camBtn.onclick = function () { cam.click(); };
+    if (cam) cam.onchange = async function () { var n0 = self.seq; var fl = Array.prototype.slice.call(cam.files || []); cam.value = ''; await self.addFiles(fl); var p = self.items.filter(function (x) { return x.id > n0 && x.state === 'paper'; })[0]; if (p) self.paper(p.id); };
+    r.querySelectorAll('[data-paper]').forEach(function (b) { b.onclick = function () { self.paper(b.getAttribute('data-paper')); }; });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
     drop.addEventListener('drop', function (e) { var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) self.addFiles(fs); });
