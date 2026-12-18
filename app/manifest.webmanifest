@@ -1,0 +1,39 @@
+{
+  "id": "/ac-gascheck/app/",
+  "name": "AC GASCheck 總務巡檢",
+  "short_name": "GASCheck",
+  "description": "總務巡檢：資產、清潔、宿舍、溫濕度、水桶、鑰匙",
+  "lang": "zh-Hant",
+  "start_url": "/ac-gascheck/ac_gascheck_portal_v1.html",
+  "scope": "/ac-gascheck/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e9f7f0",
+  "theme_color": "#e9f7f0",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
