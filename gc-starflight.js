@@ -1,6 +1,6 @@
 /* GAS CHECK — Starflight. Original perspective-rendered arcade, no external assets. */
 (()=>{'use strict';
-const mount=document.getElementById('gc-starflight');if(!mount||mount.shadowRoot)return;
+const mount=document.getElementById('gc-starflight');if(!mount||mount.shadowRoot)return;document.getElementById("vhs-bar")?.after(mount);mount.dataset.noswipe="1";mount.dataset.nobrick="1";
 const root=mount.attachShadow({mode:'open'}),L=()=>document.documentElement.lang.startsWith('en')?1:document.documentElement.lang.startsWith('km')?2:0;
 const T=(a,b,c)=>[a,b,c][L()],key='vrt.gc.starflight.v1',clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 let settings={};try{settings=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
