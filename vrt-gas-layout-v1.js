@@ -19,7 +19,7 @@ function btn(key,fn){const b=el('button','gas-layout-button');b.type='button';b.
 const settings={
  check:{effect:'#gv-settings',palette:'#gc-theme-btn',dialog:'#gv-dialog',home:'.mod-grid[data-gas-home-grid]',card:'a.mb[href]',caption:'.mb-zh'},
  expense:{effect:'#ga-fx-v1',dialog:'#gafx-dialog',home:'.grid[data-gas-home-grid]',card:'a.card[href]',caption:'.card-name'},
- psjgas:{effect:'#vrt-page-motion',palette:'.topbar .ga-theme-trigger',home:'.ga-home-menu>.module-grid:first-child',card:'button[data-route]',caption:'b'}
+ psjgas:{effect:'#vrt-page-motion',palette:'.topbar .ga-theme-trigger',home:'.ga-home-menu>.module-grid',card:'button[data-route]',caption:'b'}
 }[platform];
 const modal=el('dialog','gas-layout-dialog');
 const supported=typeof modal.showModal==='function';
@@ -115,7 +115,7 @@ function home(grid){
    if(sig!==c.sig){c.sig=sig;c.pick.replaceChildren(...items.map(([k,v])=>{const o=el('option');o.value=k;o.textContent=v;return o}))}
    c.pick.value=c.sel;
    for(const e of current)e.classList.toggle('gas-home-card-selected',c.editing&&id(e)===c.sel);
-   if(c.editing)for(const [k,b] of Object.entries(c.dirs)){b.setAttribute('aria-label',w(k));b.title=w(k);b.disabled=!neighbor(k)}
+   if(c.editing)for(const [k,b] of Object.entries(c.dirs)){b.setAttribute('aria-label',w(k));b.title=w(k);const disabled=!neighbor(k);if(b.disabled!==disabled)b.disabled=disabled}
   }
   function refresh(){
    const current=cards(),map=new Map(current.map(e=>[id(e),e])),ids=new Set(map.keys());
