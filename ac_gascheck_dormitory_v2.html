@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
@@ -280,7 +281,7 @@ select.fi{cursor:pointer}
 </div>
 
 <!-- ═══ DASHBOARD ═══ -->
-<div class="pane" id="pane-dash"><div class="main">
+<div class="pane" id="pane-dash"><div class="main" data-vrt-fold-root="dorm-overview" data-vrt-fold-explicit>
   <div class="dn" id="dash-dn">
     <div class="dn-periods">
       <button class="dnp on" data-p="day" onclick="de.set('day',this)" data-i="p-day">日</button>
@@ -296,7 +297,7 @@ select.fi{cursor:pointer}
     <button class="dn-today" onclick="de.today()" data-i="btn-today">今天</button>
     <button class="btn bp" style="padding:5px 11px;font-size:11px;margin-left:auto" onclick="dash.render()" data-i="btn-refresh">🔄 刷新</button>
   </div>
-  <div class="kg">
+  <div class="kg" data-vrt-fold-kind="cards">
     <div class="kc total"><span class="ki">🏠</span><div class="kv" id="k-res">0</div><div class="kl" data-i="k-res">在住人數</div></div>
     <div class="kc in"><span class="ki">📥</span><div class="kv" id="k-in">0</div><div class="kl" data-i="k-in">搬入</div></div>
     <div class="kc out"><span class="ki">📤</span><div class="kv" id="k-out">0</div><div class="kl" data-i="k-out">搬出</div></div>
@@ -306,12 +307,12 @@ select.fi{cursor:pointer}
     <div class="kc viol"><span class="ki">🚫</span><div class="kv" id="k-viol">0</div><div class="kl" data-i="k-viol">違規記錄</div></div>
     <div class="kc total"><span class="ki">✅</span><div class="kv" id="k-apv">0</div><div class="kl" data-i="k-apv">已核可</div></div>
   </div>
-  <div class="cr">
+  <div class="cr" data-vrt-fold-kind="charts">
     <div class="cc"><div class="ct" data-i="ch-trend">申請趨勢</div><canvas id="ch-trend" height="160"></canvas></div>
     <div class="cc"><div class="ct" data-i="ch-dept">部門分佈</div><canvas id="ch-dept" height="160"></canvas></div>
   </div>
   <div class="card"><div class="ch"><span class="ch-ic">📋</span><span class="ch-tl" data-i="recent-title">最近申請</span></div>
-    <div class="tw"><table class="rt" id="dash-tbl">
+    <div class="tw" data-vrt-fold-kind="list"><table class="rt" id="dash-tbl">
       <thead><tr><th data-i="th-ts">時間</th><th data-i="th-type">類型</th><th data-i="th-name">姓名</th><th data-i="th-id">工號</th><th data-i="th-room">房號</th><th data-i="th-status">狀態</th></tr></thead>
       <tbody id="dash-tbody"></tbody>
     </table></div>
@@ -369,7 +370,7 @@ select.fi{cursor:pointer}
 </div></div>
 
 <!-- ═══ ROSTER ═══ -->
-<div class="pane" id="pane-roster"><div class="main">
+<div class="pane" id="pane-roster"><div class="main" data-vrt-fold-root="dorm-roster" data-vrt-fold-explicit>
   <div class="rsg">
     <div class="rsc"><div class="rsv" id="rs-count">0</div><div class="rsl" data-i="rs-count">在住人數</div></div>
     <div class="rsc"><div class="rsv" id="rs-rooms">0</div><div class="rsl" data-i="rs-rooms">使用房間</div></div>
@@ -394,28 +395,28 @@ select.fi{cursor:pointer}
     <select id="dr-p-per" onchange="dormRooms.setPer()" style="font-size:11px;padding:5px 7px;border:1px solid var(--bdr);border-radius:7px;background:var(--sur);color:inherit"><option value="cur" data-i="dr-per-cur">目前在住</option><option value="d" data-i="dr-per-d">某一天</option><option value="w" data-i="dr-per-w">某一週</option><option value="m" data-i="dr-per-mm">某個月</option><option value="y" data-i="dr-per-yy">某一年</option></select>
     <input type="date" id="dr-p-date" onchange="dormRooms.setPer()" style="font-size:11px;padding:4px 6px;border:1px solid var(--bdr);border-radius:7px;background:var(--sur);color:inherit" hidden>
   </div>
-  <div class="card" id="dr-per-card" hidden><div class="ch"><span class="ch-ic">🗓️</span><span class="ch-tl" id="dr-per-title"></span></div>
+  <div class="card" id="dr-per-card" hidden data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🗓️</span><span class="ch-tl" id="dr-per-title"></span></div>
     <div class="tw"><table class="rt"><thead><tr><th>#</th><th data-i="dr-dorm">宿舍</th><th data-i="th-room">房號</th><th data-i="th-name">姓名</th><th data-i="th-id">工號</th><th data-i="dr-from">入住</th><th data-i="dr-to">搬出</th></tr></thead><tbody id="dr-per-body"></tbody></table></div>
     <div class="dr-note" data-i="dr-per-tip">依房間歷史推算：本地看已核准的入住／搬出申請，外籍看房間歷史登記。</div></div>
-  <div class="rsg" id="dr-kpi">
+  <div class="rsg" id="dr-kpi" data-vrt-fold-kind="cards">
     <div class="rsc"><div class="rsv" id="rs-expat">0</div><div class="rsl">🏢 <span data-i="loc-foreignDorm">外籍宿舍</span></div></div>
     <div class="rsc"><div class="rsv" id="rs-local">0</div><div class="rsl">🏘️ <span data-i="loc-localDorm">當地宿舍</span></div></div>
     <div class="rsc"><div class="rsv" id="rs-noroom">0</div><div class="rsl" data-i="dr-noroom">未登記房號</div></div>
     <div class="rsc"><div class="rsv" id="rs-hist">0</div><div class="rsl" data-i="dr-hist-n">歷史筆數</div></div>
   </div>
-  <div class="card" id="dr-expat-card"><div class="ch"><span class="ch-ic">🏢</span><span class="ch-tl" data-i="dr-expat-title">外籍宿舍在住</span><span style="flex:1"></span>
+  <div class="card" id="dr-expat-card" data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🏢</span><span class="ch-tl" data-i="dr-expat-title">外籍宿舍在住</span><span style="flex:1"></span>
       <label style="font-size:10px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="dr-expat-all" onchange="dormRooms.render()"><span data-i="dr-incl-left">含已離職</span></label></div>
     <div class="tw"><table class="rt"><thead><tr>
       <th>#</th><th data-i="th-name">姓名</th><th data-i="dr-pos">職位</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="dr-contract">合同起迄</th><th data-i="dr-join">入職</th><th data-i="dr-leave">離職</th><th></th>
     </tr></thead><tbody id="roster-expat-body"></tbody></table></div>
     <div class="dr-note" id="dr-expat-src"></div>
   </div>
-  <div class="card" id="dr-local-card"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span></div>
+  <div class="card" id="dr-local-card" data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span></div>
     <div class="tw"><table class="rt"><thead><tr>
       <th>#</th><th data-i="th-name">姓名</th><th data-i="f-gender">性別</th><th data-i="th-id">工號</th><th data-i="th-dept">部門</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="f-phone">電話</th><th></th>
     </tr></thead><tbody id="roster-body"></tbody></table></div>
   </div>
-  <div class="card" id="dr-hist-card"><div class="ch"><span class="ch-ic">🕘</span><span class="ch-tl" data-i="dr-hist-title">房間歷史（誰住哪房、何時入住／搬出）</span><span style="flex:1"></span><span class="dr-sync" id="dr-sync"></span></div>
+  <div class="card" id="dr-hist-card" data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🕘</span><span class="ch-tl" data-i="dr-hist-title">房間歷史（誰住哪房、何時入住／搬出）</span><span style="flex:1"></span><span class="dr-sync" id="dr-sync"></span></div>
     <div class="cb">
       <div class="dr-flt">
         <select id="dr-f-kind" onchange="dormRooms.renderHist()"><option value="" data-i="all">全部</option><option value="expat" data-i="loc-foreignDorm">外籍宿舍</option><option value="local" data-i="loc-localDorm">當地宿舍</option></select>
@@ -536,7 +537,7 @@ select.fi{cursor:pointer}
 </div></div>
 
 <!-- ═══ RECORDS ═══ -->
-<div class="pane" id="pane-records"><div class="main">
+<div class="pane" id="pane-records"><div class="main" data-vrt-fold-root="dorm-records" data-vrt-fold-explicit>
   <div class="dn">
     <div class="dn-periods">
       <button class="dnp" data-p="day" onclick="recDE.set('day',this)" data-i="p-day">日</button>
@@ -550,7 +551,7 @@ select.fi{cursor:pointer}
     </div>
     <button class="dn-today" onclick="recDE.today()" data-i="btn-today">今天</button>
   </div>
-  <div class="fb">
+  <div class="fb" data-vrt-fold-kind="filter">
     <div class="fbg"><div class="fbl" data-i="fl-type">類型</div><select class="fbi" id="fl-type"><option value="" data-i="all">全部</option><option value="in" data-i="k-in">搬入</option><option value="out" data-i="k-out">搬出</option></select></div>
     <div class="fbg"><div class="fbl" data-i="fl-status">狀態</div><select class="fbi" id="fl-status"><option value="" data-i="all">全部</option><option value="pending" data-i="st-pending">待審核</option><option value="approved" data-i="st-approved">已核可</option><option value="rejected" data-i="st-rejected">已退件</option></select></div>
     <div class="fbg"><div class="fbl" data-i="th-room">房號</div><input class="fbi" id="fl-room" placeholder="A-201" style="max-width:80px"></div>
@@ -561,7 +562,7 @@ select.fi{cursor:pointer}
   </div>
   <div id="record-detail" style="display:none"></div>
   <div class="card"><div class="ch"><span class="ch-ic">🗂️</span><span class="ch-tl" data-i="rec-title">記錄查詢</span><span class="ch-nt" id="rec-count"></span></div>
-    <div class="tw"><table class="rt"><thead><tr>
+    <div class="tw" data-vrt-fold-kind="list"><table class="rt"><thead><tr>
       <th data-i="th-submit">提交時間</th><th data-i="th-type">類型</th><th data-i="th-name">姓名</th><th data-i="th-id">工號</th><th data-i="th-dept">部門</th><th data-i="th-room">房號</th><th data-i="th-date">日期</th><th data-i="th-reason">原因</th><th data-i="th-status">狀態</th><th data-i="th-apv">核可狀態 / Approver</th><th data-i="th-actions">操作 / Actions</th>
     </tr></thead><tbody id="records-body"></tbody></table></div>
   </div>

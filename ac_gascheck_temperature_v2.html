@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html data-vrt-group-fold lang="zh-Hant">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
@@ -296,8 +297,8 @@ tbody tr:hover{background:var(--bg);}
 <div class="main">
 
 <!-- ═══ DASHBOARD ═══ -->
-<div class="pnl" id="pnl-dash">
-  <div class="cbar temp-overview-bar" id="temp-overview-bar">
+<div class="pnl" id="pnl-dash" data-vrt-fold-root="temp-overview" data-vrt-fold-explicit>
+  <div class="cbar temp-overview-bar" id="temp-overview-bar" data-vrt-fold-kind="filter">
     <select id="ov-zone" class="period-pick" onchange="setTempOverviewZone(this.value)"><option value="all">全部區域</option></select>
     <div class="ptog">
       <button class="pbtn" id="ovd" onclick="setTempOverviewPeriod('day')">日</button>
@@ -314,7 +315,7 @@ tbody tr:hover{background:var(--bg);}
     <button class="btn bp sm" onclick="tempOpenSelectedRecord()" id="i-addrec">＋ 新增記錄</button>
     <span class="period-label" id="temp-period-label">—</span>
   </div>
-  <div class="sgrid" id="dash-stats" style="display:none"></div>
+  <div class="sgrid" id="dash-stats" style="display:none" data-vrt-fold-kind="cards"></div>
   <div class="cbar" style="display:none">
     <span class="clbl" id="i-date">日期</span>
     <div class="date-nav"><button type="button" onclick="shiftTempDate('dash-date',-1)">◀</button><input type="date" id="dash-date" style="width:155px" onchange="renderDash()"><button type="button" onclick="shiftTempDate('dash-date',1)">▶</button></div>
@@ -325,7 +326,7 @@ tbody tr:hover{background:var(--bg);}
     </div>
   </div>
   <div class="overview-title" id="i-overview-latest">🕒 所選期間最新讀值</div>
-  <div class="zgrid" id="dash-zones"></div>
+  <div class="zgrid" id="dash-zones" data-vrt-fold-kind="cards"></div>
   <div id="dash-anom"></div>
 </div>
 
@@ -382,7 +383,7 @@ tbody tr:hover{background:var(--bg);}
 </div>
 
 <!-- ═══ HISTORY ═══ -->
-<div class="pnl" id="pnl-hist">
+<div class="pnl" id="pnl-hist" data-vrt-fold-root="temp-history" data-vrt-fold-explicit>
   <div class="cbar" style="display:none">
     <span class="clbl" id="i-filter">篩選</span>
     <select id="hzone" onchange="renderHist()" style="width:155px"><option value="all" id="i-allz">全部區域</option></select>
@@ -421,12 +422,12 @@ tbody tr:hover{background:var(--bg);}
       <input type="date" id="hto" onchange="renderHist()" style="width:130px">
     </div>
   </div>
-  <div class="twrap"><table><thead id="h-thead"></thead><tbody id="h-tbody"></tbody></table></div>
-  <div class="pagi" id="h-pagi"></div>
+  <div class="twrap" data-vrt-fold-kind="list"><table><thead id="h-thead"></thead><tbody id="h-tbody"></tbody></table></div>
+  <div class="pagi" id="h-pagi" data-vrt-fold-kind="list"></div>
 </div>
 
 <!-- ═══ ANALYSIS ═══ -->
-<div class="pnl" id="pnl-anal">
+<div class="pnl" id="pnl-anal" data-vrt-fold-root="temp-analysis" data-vrt-fold-explicit>
   <div class="cbar" style="display:none">
     <span class="clbl" id="i-filter2">篩選</span>
     <select id="azone" onchange="renderAnal()" style="width:155px"><option value="all">全部區域</option></select>
@@ -440,13 +441,13 @@ tbody tr:hover{background:var(--bg);}
     <span class="muted">→</span>
     <input type="date" id="ato" onchange="renderAnal()" style="width:135px">
   </div>
-  <div class="sgrid" id="anal-stats" style="margin-bottom:16px"></div>
-  <div class="cgrid">
+  <div class="sgrid" id="anal-stats" style="margin-bottom:16px" data-vrt-fold-kind="cards"></div>
+  <div class="cgrid" data-vrt-fold-kind="charts">
     <div class="card"><div class="chd"><span class="ct" id="i-cht">🌡️ 溫度趨勢</span></div><div class="cb"><div class="chc"><canvas id="ctmp"></canvas></div></div></div>
     <div class="card"><div class="chd"><span class="ct" id="i-chh">💧 濕度趨勢</span></div><div class="cb"><div class="chc"><canvas id="chum"></canvas></div></div></div>
   </div>
-  <div class="card" style="margin-bottom:16px"><div class="chd"><span class="ct" id="i-cha">⚠️ 異常統計</span></div><div class="cb"><div class="chc" style="height:200px"><canvas id="canom"></canvas></div></div></div>
-  <div class="card"><div class="chd"><span class="ct" id="i-chs">📊 統計表</span></div><div class="cb" style="padding:0"><div class="twrap"><table><thead id="at-head"></thead><tbody id="at-body"></tbody></table></div></div></div>
+  <div class="card" style="margin-bottom:16px" data-vrt-fold-kind="charts"><div class="chd"><span class="ct" id="i-cha">⚠️ 異常統計</span></div><div class="cb"><div class="chc" style="height:200px"><canvas id="canom"></canvas></div></div></div>
+  <div class="card"><div class="chd"><span class="ct" id="i-chs">📊 統計表</span></div><div class="cb" style="padding:0"><div class="twrap" data-vrt-fold-kind="list"><table><thead id="at-head"></thead><tbody id="at-body"></tbody></table></div></div></div>
 </div>
 
 <!-- ═══ ZONES ═══ -->

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html data-vrt-group-fold lang="zh">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
@@ -270,10 +271,10 @@ table tr:last-child td { border-bottom: none; }
 <div class="main">
 
 <!-- ===== DASHBOARD ===== -->
-<div class="section active" id="section-dashboard">
-  <div class="stat-grid" id="stat-grid"></div>
+<div class="section active" id="section-dashboard" data-vrt-fold-root="keys-overview" data-vrt-fold-explicit>
+  <div class="stat-grid" id="stat-grid" data-vrt-fold-kind="cards"></div>
   
-  <div class="chart-grid">
+  <div class="chart-grid" data-vrt-fold-kind="charts">
     <div class="card">
       <div class="card-header">
         <span class="card-title">🏭 <span data-i18n="dept_distribution">各部門鑰匙使用</span></span>
@@ -294,14 +295,14 @@ table tr:last-child td { border-bottom: none; }
 
   <div class="card">
     <div class="card-header"><span class="card-title">⚠️ <span data-i18n="recent_anomaly">最新異常</span></span></div>
-    <div class="card-body" id="dash-anomaly-list"></div>
+    <div class="card-body" id="dash-anomaly-list" data-vrt-fold-kind="list"></div>
   </div>
 
   <div class="card">
     <div class="card-header">
       <span class="card-title">🕐 <span data-i18n="outstanding_keys">未歸還鑰匙</span></span>
     </div>
-    <div class="card-body table-wrap" id="outstanding-table-wrap"></div>
+    <div class="card-body table-wrap" id="outstanding-table-wrap" data-vrt-fold-kind="list"></div>
   </div>
 </div>
 
@@ -432,9 +433,9 @@ table tr:last-child td { border-bottom: none; }
 </div>
 
 <!-- ===== RECORD LIST ===== -->
-<div class="section" id="section-list">
+<div class="section" id="section-list" data-vrt-fold-root="keys-records" data-vrt-fold-explicit>
   <div class="card">
-    <div class="filter-bar">
+    <div class="filter-bar" data-vrt-fold-kind="filter">
       <label data-i18n="f_filter_period">篩選:</label>
       <div class="period-tabs">
         <button class="period-tab active" onclick="setListPeriod('all',this)" data-i18n="all">全部</button>
@@ -453,13 +454,13 @@ table tr:last-child td { border-bottom: none; }
         <button class="btn btn-danger btn-sm" onclick="deleteSelected()">🗑️ <span data-i18n="delete_selected">刪除所選</span></button>
       </div>
     </div>
-    <div class="table-wrap" id="record-table-wrap"></div>
+    <div class="table-wrap" id="record-table-wrap" data-vrt-fold-kind="list"></div>
     <div style="padding:14px 20px; border-top:1px solid var(--border); display:flex; gap:24px; flex-wrap:wrap; font-size:0.85rem;" id="list-summary"></div>
   </div>
 </div>
 
 <!-- ===== ANALYTICS ===== -->
-<div class="section" id="section-analytics">
+<div class="section" id="section-analytics" data-vrt-fold-root="keys-analysis" data-vrt-fold-explicit>
   <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
     <div class="period-tabs">
       <button class="period-tab active" onclick="setAnalyticsPeriod('day',this)" data-i18n="period_day">日</button>
@@ -471,9 +472,9 @@ table tr:last-child td { border-bottom: none; }
     <button class="btn btn-success btn-sm" onclick="sendAnalyticsTelegram()">✈️ <span data-i18n="send_report_tg">發送報告到 Telegram</span></button>
   </div>
 
-  <div class="stat-grid" id="analytics-stats"></div>
+  <div class="stat-grid" id="analytics-stats" data-vrt-fold-kind="cards"></div>
 
-  <div class="chart-grid">
+  <div class="chart-grid" data-vrt-fold-kind="charts">
     <div class="card">
       <div class="card-header"><span class="card-title">🏭 <span data-i18n="dept_chart">部門分佈</span></span></div>
       <div class="card-body"><canvas id="analyticsDeptChart" height="220"></canvas></div>
@@ -494,7 +495,7 @@ table tr:last-child td { border-bottom: none; }
 
   <div class="card" style="margin-top:16px">
     <div class="card-header"><span class="card-title">📊 <span data-i18n="dept_summary_table">部門彙總表</span></span></div>
-    <div class="card-body table-wrap" id="analytics-dept-table"></div>
+    <div class="card-body table-wrap" id="analytics-dept-table" data-vrt-fold-kind="list"></div>
   </div>
 </div>
 

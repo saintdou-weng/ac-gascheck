@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
@@ -233,7 +234,7 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
 </div>
 
 <!-- ═══ DASHBOARD ═══ -->
-<div class="pane" id="pane-dash"><div class="main">
+<div class="pane" id="pane-dash"><div class="main" data-vrt-fold-root="clean-overview" data-vrt-fold-explicit>
   <div class="df">
     <div class="pt">
       <div class="ptab" id="clean-p-day" onclick="de.set('day',this)" data-i="p-d">日</div>
@@ -248,7 +249,7 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
     <span class="period-current" id="clean-period-label">—</span>
     <input type="hidden" id="df-from"><input type="hidden" id="df-to"><input type="hidden" id="hl-month">
   </div>
-  <div class="fb overview-filter">
+  <div class="fb overview-filter" data-vrt-fold-kind="filter">
     <div class="fbg"><div class="fbl" data-i="fl-loc">地點</div><select class="fbi" id="hl-loc"><option value="" data-i="fl-all">全部</option></select></div>
     <div class="fbg"><div class="fbl" data-i="fl-status">狀態</div><select class="fbi" id="hl-status"><option value="">全部</option><option value="pass">✅ 通過</option><option value="fail">⚠️ 有異常</option></select></div>
     <div class="fbg search"><div class="fbl" data-i="fl-search">搜尋</div><input class="fbi" id="hl-search" placeholder="姓名/地點..."></div>
@@ -257,18 +258,18 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
     <button class="btn bg" style="padding:7px 12px" onclick="hist.uploadCloud()">☁️ <span data-i="btn-upload">上傳</span></button>
     <button class="btn bb" style="padding:7px 12px" onclick="hist.downloadCloud()">⬇️ <span data-i="btn-download">下載</span></button>
   </div>
-  <div class="kg">
+  <div class="kg" data-vrt-fold-kind="cards">
     <div class="kc c0"><span class="ki">🧹</span><div class="kv" id="k-total">0</div><div class="kl" data-i="k-total">總記錄</div></div>
     <div class="kc c1"><span class="ki">✅</span><div class="kv" id="k-pass">0%</div><div class="kl" data-i="k-pass">通過率</div></div>
     <div class="kc c2"><span class="ki">⚠️</span><div class="kv" id="k-anom">0</div><div class="kl" data-i="k-anom">異常</div></div>
     <div class="kc c3"><span class="ki">📍</span><div class="kv" id="k-locs">0</div><div class="kl" data-i="k-locs">地點數</div></div>
   </div>
-  <div class="cr">
+  <div class="cr" data-vrt-fold-kind="charts">
     <div class="cc"><div class="ct" data-i="ch-trend">7天趨勢</div><canvas id="ch-trend" height="160"></canvas></div>
     <div class="cc"><div class="ct" data-i="ch-items">各項目通過率</div><canvas id="ch-items" height="160"></canvas></div>
   </div>
   <div class="card"><div class="ch"><span class="ch-icon">📋</span><span class="ch-title" data-i="t-hist">歷史記錄</span><span class="ch-note" id="hist-count">0 筆</span></div>
-    <div class="tw"><table class="rt" id="hist-tbl">
+    <div class="tw" data-vrt-fold-kind="list"><table class="rt" id="hist-tbl">
       <thead><tr><th data-i="th-date">日期</th><th data-i="th-loc">地點</th><th data-i="th-cleaner">清潔員</th><th data-i="th-checker">檢查員</th><th data-i="th-slots">時段</th><th data-i="th-items">檢查項目</th><th data-i="th-status">狀態</th><th data-i="th-note">備注</th><th></th></tr></thead>
       <tbody id="hist-tbody"><tr><td colspan="9" class="es"><span class="esi">📋</span><span data-i="no-rec">暫無記錄</span></td></tr></tbody>
     </table></div>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html data-vrt-group-fold lang="zh">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
@@ -742,12 +743,12 @@ document.addEventListener('click',function(e){try{
   </div>
 
   <!-- ===== HISTORY TAB ===== -->
-  <div class="tab-panel" id="panel-photos"><div class="card" style="padding:12px"><div id="wdr-gallery"></div></div></div>
-  <div class="tab-panel" id="panel-history">
+  <div class="tab-panel" id="panel-photos" data-vrt-fold-root="water-photos" data-vrt-fold-explicit><div class="card" style="padding:12px"><div id="wdr-gallery" data-vrt-fold-kind="photos"></div></div></div>
+  <div class="tab-panel" id="panel-history" data-vrt-fold-root="water-history" data-vrt-fold-explicit>
     <div class="controls-bar">
       <span data-key="history_desc" style="font-size:13px;color:var(--slate-500)">All saved monthly records. Click a card to view details.</span>
     </div>
-    <div class="history-grid" id="history-grid"></div>
+    <div class="history-grid" id="history-grid" data-vrt-fold-kind="list"></div>
   </div>
 
   <!-- ===== IMPORT TAB ===== -->

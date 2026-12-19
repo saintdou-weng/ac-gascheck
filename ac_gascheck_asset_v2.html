@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
@@ -325,7 +326,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
   <button class="ztab" onclick="setZone('local')" id="zt-loc">🏡 <span data-t="zone_local">當地宿舍</span> <span class="zcnt" id="zc-local">0</span></button>
 </div>
 
-<div class="main">
+<div class="main" data-vrt-fold-root="asset-list" data-vrt-fold-explicit>
   <div class="toolbar">
     <input class="srch" id="q" oninput="render()" data-t-ph="searchPh" placeholder="🔍 搜尋">
     <select class="fsel" id="f-cat" multiple data-vrt-multi onchange="render()" data-t-title="category"></select>
@@ -342,12 +343,12 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
     <button class="btn-sm btn-clear" onclick="clearAllData()" id="btn-clear">🗑 <span data-t="clearAll">清除全部</span></button>
   </div>
   <div id="asset-load-status" role="status" style="padding:10px;font-weight:700">讀取清冊…</div>
-  <div id="assetPhotoPanel" style="padding:0 10px"></div>
+  <div id="assetPhotoPanel" style="padding:0 10px" data-vrt-fold-kind="photos"></div>
   <div id="asset-repair-notice" hidden></div>
-  <div class="stats" id="stats-bar"></div>
-  <div id="asset-filter-notice" hidden></div><div id="asset-linked-chart"></div>
+  <div class="stats" id="stats-bar" data-vrt-fold-kind="cards"></div>
+  <div id="asset-filter-notice" hidden></div><div id="asset-linked-chart" data-vrt-fold-kind="charts"></div>
 
-  <div class="twrap">
+  <div class="twrap" data-vrt-fold-kind="list">
     <table class="tbl">
       <thead><tr>
         <th>📷</th>
@@ -366,7 +367,7 @@ button.user-pill{cursor:pointer;font-family:inherit;color:var(--tx)}
       <tbody id="tbod"></tbody>
     </table>
   </div>
-  <div class="cgrid" id="cgrid"></div>
+  <div class="cgrid" id="cgrid" data-vrt-fold-kind="list"></div>
 </div>
 </div><!-- end app -->
 

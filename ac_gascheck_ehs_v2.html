@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
@@ -246,7 +247,7 @@ select.bi{cursor:pointer}
 
 <div class="main">
 
-<div id="tab-photos" class="tab-content"><div class="card" style="padding:12px"><div id="ehs-gallery"></div></div></div>
+<div id="tab-photos" class="tab-content" data-vrt-fold-root="ehs-photos" data-vrt-fold-explicit><div class="card" style="padding:12px"><div id="ehs-gallery" data-vrt-fold-kind="photos"></div></div></div>
 
 <!-- ========== MODULE A: RECYCLE ========== -->
 <div id="tab-modA" class="tab-content">
@@ -392,7 +393,7 @@ select.bi{cursor:pointer}
 </div>
 
 <!-- ========== REPORT / ANALYSIS ========== -->
-<div id="tab-report" class="tab-content">
+<div id="tab-report" class="tab-content" data-vrt-fold-root="ehs-analysis" data-vrt-fold-explicit>
   <div class="sec">
     <div class="period-bar">
       <strong style="font-size:12px" data-i="r-title">📊 綜合報表分析</strong>
@@ -410,9 +411,9 @@ select.bi{cursor:pointer}
       <span class="period-summary" id="r-period-label"></span>
       <button class="btn btn-secondary" style="padding:4px 12px;font-size:12px;margin-left:auto" onclick="exportReportComparison()">⬇ Excel</button>
     </div>
-    <div class="stat-row" id="r-stats"></div>
-    <div class="ptable" id="r-ptable"></div>
-    <div class="report-charts">
+    <div class="stat-row" id="r-stats" data-vrt-fold-kind="cards"></div>
+    <div class="ptable" id="r-ptable" data-vrt-fold-kind="list"></div>
+    <div class="report-charts" data-vrt-fold-kind="charts">
       <div style="border-right:1px solid var(--border2)">
         <div style="padding:8px 12px;font-size:11px;font-weight:700;color:var(--dim)" data-i="r-trend">Recycle 趨勢 (kg)</div>
         <div class="chart-wrap"><canvas id="chartR1"></canvas></div>
@@ -433,7 +434,7 @@ select.bi{cursor:pointer}
 </div>
 
 <!-- ========== HISTORY ========== -->
-<div id="tab-history" class="tab-content">
+<div id="tab-history" class="tab-content" data-vrt-fold-root="ehs-history" data-vrt-fold-explicit>
   <div class="sec">
     <div class="period-bar">
       <strong style="font-size:12px" data-i="h-title">📋 歷史記錄查詢</strong>
@@ -447,7 +448,7 @@ select.bi{cursor:pointer}
       <div style="flex:1"></div>
       <button class="btn btn-secondary" style="padding:4px 12px;font-size:12px;display:none" id="h-export-btn" onclick="exportHistoryExcel()">📥 Excel</button>
     </div>
-    <div id="hist-wrap"></div>
+    <div id="hist-wrap" data-vrt-fold-kind="list"></div>
   </div>
 </div>
 
