@@ -1,14 +1,15 @@
-/** GASCheck 每日自動補發（溫濕度 16:00 推估、清潔 17:00 自填）— Claude 2026-12-13
+/** GASCheck 每日自動補發（溫濕度 16:00 推估、清潔 16:15 歷史參考）— Claude 2026-12-13
  * Paul 12/12–12/13：
  *  ・溫濕度 16:00 沒人發，就依歷史平均＋今天已記錄的讀數加減推估後發出，標「系統推估 / System estimate」。
- *  ・清潔當天沒人做，隨機選 2–3 處填正常後發出，標「系統自填 / Auto-filled by system」。
+ *  ・清潔當天沒人做，隨機選 2–3 處列歷史參考，不填正常、不計入實際檢查。
  *  ・有人發過就不重發；週日與 HRA 行事曆假日不發；同一天同模組只發一次（Telegram 回傳 message_id 才算發出）。
  *  ・推估／自填的內容另存 Script Property（gc_autofill_<tool>_<YYYY-MM>），不寫進真實記錄、Sheet 或 SmartSync。
  *  ・當天已有真實記錄但沒人發：照真實記錄發，不加推估。
  * 開關：Script Property GC_DAILY_AUTOFILL_ENABLED=yes 才真的發送；gcDailyAutofillPreview() 只預覽不發送。
- * 安裝：gcDailyAutofillInstall() 建一個每 15 分鐘的觸發器（只在 16 點、17 點時段動作）。
+ * 安裝：gcDailyAutofillInstall() 建一個每 15 分鐘的觸發器（溫濕度 16:00 起、清潔 16:15 起，限 16 點時段）。
  */
-var GC_AF_HOUR={temperature:16,cleaning:17};
+var GC_AF_HOUR={temperature:16,cleaning:16};
+var GC_AF_MINUTE={temperature:0,cleaning:15};
 var GC_AF_EST='🤖 系統推估 / System estimate（未實際量測 / not measured）';
 var GC_AF_AUTO='🤖 系統自填 / Auto-filled by system（未實際檢查 / not physically checked）';
 var GC_AF_HRA_DEFAULT='https://script.google.com/macros/s/AKfycbya4jZG7YixRmumt9vKA-5Cv92jP8fi_o4toiU-8J2exQCYBhBsLOtN4kX9hoKqzp12/exec';
@@ -31,7 +32,7 @@ function gcAfYmd_(v){
   if(v instanceof Date&&!isNaN(v.getTime()))return Utilities.formatDate(v,CFG.TZ,'yyyy-MM-dd');
   var m=String(v==null?'':v).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:'';
 }
-function gcAfNow_(now){return {day:Utilities.formatDate(now,CFG.TZ,'yyyy-MM-dd'),hour:Number(Utilities.formatDate(now,CFG.TZ,'H')),stamp:Utilities.formatDate(now,CFG.TZ,'yyyy-MM-dd HH:mm')};}
+function gcAfNow_(now){return {day:Utilities.formatDate(now,CFG.TZ,'yyyy-MM-dd'),hour:Number(Utilities.formatDate(now,CFG.TZ,'H')),minute:Number(Utilities.formatDate(now,CFG.TZ,'m')),stamp:Utilities.formatDate(now,CFG.TZ,'yyyy-MM-dd HH:mm')};}
 function gcAfShift_(day,n){return new Date(Date.parse(day+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);}
 function gcAfHead_(icon,title,period,sub){return icon+' <b>'+title+'</b>'+(period?'\n📅 '+gcAfEsc_(period):'')+(sub?'\n'+sub:'')+'\n━━━━━━━━━━━━';}
 function gcAfVerdict_(level,text){return (level==='bad'?'🔴':level==='warn'?'🟠':'🟢')+' <b>'+text+'</b>';}
@@ -55,16 +56,32 @@ function gcAfOffDay_(day){
   return off&&!work?'holiday:'+off:'';
 }
 
-/** 今天是否已有人（或本程式）發過日摘要：ActivityLog 的 telegram／telegram_auto，或記錄上的 summarySentAt。 */
+/** Use actual delivery day in Cambodia, never the report's inspection date. */
+function gcAfSentDay_(v){
+  if(v instanceof Date)return isNaN(v.getTime())?'':Utilities.formatDate(v,CFG.TZ,'yyyy-MM-dd');
+  if(typeof v==='number'&&isFinite(v)&&v>1000000000){var n=new Date(v<100000000000?v*1000:v);return isNaN(n.getTime())?'':Utilities.formatDate(n,CFG.TZ,'yyyy-MM-dd');}
+  var t=String(v==null?'':v).trim();
+  if(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(t)){var d=new Date(t.replace(' ','T'));return isNaN(d.getTime())?'':Utilities.formatDate(d,CFG.TZ,'yyyy-MM-dd');}
+  return gcAfYmd_(t);
+}
+function gcAfIsSummary_(mode){return !mode||String(mode).toLowerCase()==='summary';}
 function gcAfSent_(tool,day,rows){
-  var act=readActivity_().some(function(a){
-    if(String(a.tool||'')!==tool)return false;
+  var activity=readActivity_();
+  if(!Array.isArray(activity))throw Error('ActivityLog unavailable; automatic send blocked');
+  var act=activity.some(function(a){
+    if(!a||String(a.tool||'')!==tool)return false;
     var ev=String(a.event||'');if(ev!=='telegram'&&ev!=='telegram_auto')return false;
-    var p=String(a.period||'');if(p&&p!=='day')return false;
-    return gcAfYmd_(a.ref)===day||(!p&&gcAfYmd_(a.ts)===day&&ev==='telegram_auto');
+    if(!gcAfIsSummary_(a.mode||a.reportMode))return false;
+    var p=String(a.period||a.reportPeriod||'');
+    if(p&&p!=='day'&&!(tool==='cleaning'&&ev==='telegram'))return false;
+    var sent=gcAfSentDay_(a.sentAt||a.ts||a.timestamp);
+    if(sent)return sent===day;
+    return gcAfYmd_(a.ref)===day; // legacy missing timestamp: conservative guard
   });
   if(act)return true;
-  return (rows||[]).some(function(r){return r.summarySentAt||r.telegramSentAt;});
+  return (rows||[]).some(function(r){
+    return !!r&&(gcAfSentDay_(r.summarySentAt)===day||(gcAfIsSummary_(r.telegramMode||r.reportMode)&&gcAfSentDay_(r.telegramSentAt)===day));
+  });
 }
 
 /* ─────────── 溫濕度 ─────────── */
@@ -81,7 +98,7 @@ function gcAfTempRows_(){
   return readCanonicalAuditRecords_('temperature',false).map(function(r){
     var rz=r.zoneId||r.z||r.zone||'',z='';try{z=gcTemperatureCanonicalZone_(rz,defs)||String(rz);}catch(e){z=String(rz);}
     var t=r.t!=null&&r.t!==''?r.t:r.temperature,h=r.h!=null&&r.h!==''?r.h:r.humidity;
-    return {d:gcAfYmd_(r.d||r.date),p:String(r.period||r.p||'').trim().toLowerCase(),z:z,t:t,h:h,checker:String(r.checker||r.checked_by||r.checkBy||'').trim(),summarySentAt:r.summarySentAt,telegramSentAt:r.telegramSentAt};
+    return {d:gcAfYmd_(r.d||r.date),p:String(r.period||r.p||'').trim().toLowerCase(),z:z,t:t,h:h,checker:String(r.checker||r.checked_by||r.checkBy||'').trim(),summarySentAt:r.summarySentAt,telegramSentAt:r.telegramSentAt,telegramMode:r.telegramMode};
   }).filter(function(r){return r.d&&(r.p==='morning'||r.p==='afternoon');});
 }
 /** 推估：同區同時段最近 14 天真實讀數平均；今天同區另一時段已記錄 → 依今天和歷史的差加減；再加一點自然浮動。 */
@@ -112,7 +129,7 @@ function gcAfTempBuild_(day,opt){
     if(real.some(function(r){return r.z===z.id&&r.p===p;}))return;
     var e=gcAfEstimate_(all,day,z.id,p,real,rnd);if(e){est.push(e);view.push(e);}
   });});
-  var month=all.filter(function(r){return r.d.slice(0,7)===day.slice(0,7)&&r.d<=day;}),sentBefore=gcAfSent_('temperature',day,real);
+  var month=all.filter(function(r){return r.d.slice(0,7)===day.slice(0,7)&&r.d<=day;}),sentBefore=gcAfSent_('temperature',day,all);
   var temps=view.map(function(r){return Number(r.t);}).filter(isFinite),hums=view.map(function(r){return Number(r.h);}).filter(isFinite);
   var bad=view.filter(gcAfTAnom_),exp=zones.length*2,got=view.length,missing=exp-got,checkers=[];
   real.forEach(function(r){if(r.checker&&checkers.indexOf(r.checker)<0)checkers.push(r.checker);});
@@ -140,27 +157,44 @@ function gcAfTempBuild_(day,opt){
 }
 
 /* ─────────── 清潔 ─────────── */
-function gcAfCleanSlots_(r){var s=r&&r.slots;if(Array.isArray(s)&&s.length)return s.map(String);if(s)return [String(s)];var m=String(r&&r.timestamp||'').match(/[T ](\d{2}:\d{2})/);return m&&m[1]!=='00:00'?[m[1]]:[];}
+function gcAfCleanSlots_(r){
+  var out=[];
+  function add(v,depth){
+    if(v==null||depth>5)return;
+    if(Array.isArray(v)){v.forEach(function(x){add(x,depth+1);});return;}
+    var t=String(v).trim();if(!t)return;
+    if(/^[\["]/.test(t)){try{var x=JSON.parse(t);if(x!==v){add(x,depth+1);return;}}catch(e){}}
+    t.split(/[\s,;，、]+/).forEach(function(x){var m=x.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);if(!m||+m[1]>23||+m[2]>59)return;var n=('0'+m[1]).slice(-2)+':'+m[2];if(out.indexOf(n)<0)out.push(n);});
+  }
+  if(r){add(r.slots||r.slot||r.checkTime,0);if(!out.length){var m=String(r.timestamp||'').match(/[T ](\d{2}:\d{2})/);if(m&&m[1]!=='00:00')add(m[1],0);}}
+  return out.sort();
+}
+function gcAfCleanChecks_(v){
+  if(typeof v==='string')try{v=JSON.parse(v);}catch(e){return {};}
+  var out={};if(!v||typeof v!=='object'||Array.isArray(v))return out;
+  GC_AF_CHK.forEach(function(k){var x=v[k];if(x===true||x==='true')out[k]=true;else if(x===false||x==='false')out[k]=false;});
+  return out;
+}
+function gcAfCleanReal_(r){return r&&!r._deleted&&r.autoFilled!==true&&r.autoFilled!=='true'&&!gcIsCleaningSixs_(r)&&String(r.id||'').indexOf('dustbin:')!==0;}
 function gcAfCleanFailed_(r){var c=r&&r.checks||{};return GC_AF_CHK.filter(function(k){return c[k]===false;});}
 function gcAfCleanBuild_(day,opt){
   opt=opt||{};
-  var rows=readCanonicalAuditRecords_('cleaning',false).filter(function(r){return !gcIsCleaningSixs_(r);}).map(function(r){return Object.assign({},r,{date:gcAfYmd_(r.date)});});
+  var rows=readCanonicalAuditRecords_('cleaning',false).filter(gcAfCleanReal_).map(function(r){return Object.assign({},r,{date:gcAfYmd_(r.date),slots:gcAfCleanSlots_(r),checks:gcAfCleanChecks_(r.checks)});});
   var meta={};try{var mf=readGcSmartManifest_('cleaning');meta=mf&&mf.meta||{};}catch(e){}
   var locs=Array.isArray(meta.locations)?meta.locations:[];
   var LOC_IC={toilet:'🚻',factory:'🏭',office:'🏢',canteen:'🍽️',kitchen:'🍳',warehouse:'📦',entrance:'🚪',other:'📌'};
   function locIcon(id){var l=locs.filter(function(x){return String(x.id)===String(id);})[0];return (l&&LOC_IC[l.type])||'📍';}
   function locName(id){var l=locs.filter(function(x){return String(x.id)===String(id);})[0];if(!l)return String(id||'—');var lg=gcAfLang_();if(lg==='km'||lg==='en')return l.name||l.zh;if(lg==='zh')return l.zh||l.name;return ((l.zh||l.name)&&l.name&&(l.zh||l.name)!==l.name?(l.zh||l.name)+'/'+l.name:(l.name||l.zh));}
-  var real=rows.filter(function(r){return r.date===day;}),sentBefore=gcAfSent_('cleaning',day,real),view=real.slice(),auto=[];
+  var real=rows.filter(function(r){return r.date===day;}),sentBefore=gcAfSent_('cleaning',day,rows),view=real.slice(),auto=[];
   if(!real.length){
     var since=gcAfShift_(day,-30),hist=rows.filter(function(r){return r.date<day&&r.date>=since&&r.locId;}).sort(function(a,b){return String(b.date+(b.updatedAt||'')).localeCompare(String(a.date+(a.updatedAt||'')));});
     var ids=[];hist.forEach(function(r){if(ids.indexOf(String(r.locId))<0)ids.push(String(r.locId));});
     var rnd=gcAfRand_('cleaning|'+day),n=Math.min(ids.length,2+Math.floor(rnd()*2));
     for(var i=ids.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1)),t=ids[i];ids[i]=ids[j];ids[j]=t;}
     ids.slice(0,n).forEach(function(id){
-      var last=hist.filter(function(r){return String(r.locId)===id;})[0],checks={};
-      GC_AF_CHK.forEach(function(k){if(last&&last.checks&&last.checks[k]!==undefined)checks[k]=true;});if(!Object.keys(checks).length)GC_AF_CHK.forEach(function(k){checks[k]=true;});
-      var a={date:day,locId:id,cleaner:String(last&&last.cleaner||''),checker:'',slots:gcAfCleanSlots_(last).slice(0,1),checks:checks,autoFilled:true,basedOn:last&&last.date};
-      auto.push(a);view.push(a);
+      var last=hist.filter(function(r){return String(r.locId)===id;})[0];
+      var a={date:day,locId:id,cleaner:String(last&&last.cleaner||''),checker:'',slots:gcAfCleanSlots_(last),checks:{},autoFilled:true,basedOn:last&&last.date};
+      auto.push(a); // historical reference only
     });
   }
   var areas={},order=[];
@@ -171,7 +205,18 @@ function gcAfCleanBuild_(day,opt){
   slots.sort();
   var txt=gcAfHead_('🧹',gcAfLb_('清潔巡檢','Cleaning','ការសម្អាត'),day+(slots.length?' · ⏱ '+slots.join(', '):''),'');
   if(auto.length)txt+='\n'+GC_AF_AUTO;
-  if(!view.length)return {text:txt+'\n'+gcAfVerdict_('warn',gcAfLb_('近 30 天沒有清潔記錄，無法自填','No cleaning records in 30 days to fill from','គ្មានកំណត់ត្រាសម្អាតក្នុង 30 ថ្ងៃ')),real:real,auto:auto,sentBefore:sentBefore,canSend:false};
+  if(!view.length){
+    txt+='\n'+gcAfVerdict_('warn',gcAfLb_('當天沒有實際清潔檢查紀錄','No actual cleaning checks recorded today','គ្មានកំណត់ត្រាត្រួតពិនិត្យសម្អាតពិតប្រាកដថ្ងៃនេះ'));
+    txt+='\n🔎 '+gcAfLb_('實際檢查','Actual checks','ការត្រួតពិនិត្យពិត')+' 0 · '+gcAfLb_('合格率','Pass rate','អត្រាជាប់')+' —';
+    var histMonth=rows.filter(function(r){return r.date.slice(0,7)===day.slice(0,7)&&r.date<=day;});
+    var histAreas={},histChecks=0;histMonth.forEach(function(r){histAreas[String(r.locId||r.location||'—')]=1;histChecks+=gcAfCleanSlots_(r).length||1;});
+    txt+='\n📆 <b>'+gcAfLb_('本月實際累計','Actual month to date','សរុបពិតក្នុងខែនេះ')+'</b> · 🔎 '+histChecks+' · 📍 '+Object.keys(histAreas).length+' · ❌ '+histMonth.filter(function(r){return gcAfCleanFailed_(r).length;}).length;
+    if(auto.length){txt+=gcAfSec_('🤖',gcAfLb_('歷史區域參考（非今日檢查）','Historical area references (not today’s checks)','តំបន់យោងពីប្រវត្តិ មិនមែនការត្រួតពិនិត្យថ្ងៃនេះ'));
+      auto.forEach(function(r){txt+='\n⚪ '+locIcon(r.locId)+' <b>'+gcAfEsc_(locName(r.locId))+'</b> · '+gcAfEsc_(r.basedOn||'—')+(r.slots.length?' · '+gcAfEsc_(r.slots.join(', ')):'');});
+    }
+    txt+='\n⏰ '+(opt.stamp||'')+' · 16:15 '+gcAfLb_('自動提醒（今天無人工摘要）','Automatic reminder (no manual summary today)','រំលឹកស្វ័យប្រវត្តិ');
+    return {text:txt,real:real,auto:auto,sentBefore:sentBefore,canSend:true};
+  }
   txt+='\n'+gcAfVerdict_(bad.length?'bad':'ok',bad.length?gcAfLb_(bad.length+' 個區域有異常',bad.length+' areas with issues','តំបន់ '+bad.length+' មានបញ្ហា'):gcAfLb_('全部通過','All passed','ជាប់ទាំងអស់'));
   txt+='\n'+gcAfBar_(ok.length,list.length)+' '+gcAfLb_('區域正常','areas OK','តំបន់ធម្មតា');
   txt+='\n'+gcAfKpis_([['📍',gcAfLb_('區域','Areas','តំបន់'),list.length],['🔎',gcAfLb_('檢查','Checks','ការត្រួតពិនិត្យ'),checks],['👷',gcAfLb_('清潔員','Cleaners','អ្នកសម្អាត'),Object.keys(cleaners).length]]);
@@ -188,7 +233,7 @@ function gcAfCleanBuild_(day,opt){
   }).join('\n');
   if(checkers.length)txt+='\n🔎 '+gcAfEsc_(checkers.slice(0,4).join(', '));
   if(auto.length)txt+='\n🤖 '+gcAfLb_('隨機選 '+auto.length+' 處，依該區最近一次實際記錄自填','Random '+auto.length+' areas, filled from each area’s latest real record','ជ្រើសចៃដន្យ '+auto.length+' តំបន់ តាមកំណត់ត្រាពិតចុងក្រោយ');
-  txt+='\n⏰ '+(opt.stamp||'')+' · 17:00 '+gcAfLb_('自動補發（今天沒人發）','auto send (nobody sent today)','ផ្ញើស្វ័យប្រវត្តិ (ថ្ងៃនេះគ្មាននរណាផ្ញើ)');
+  txt+='\n⏰ '+(opt.stamp||'')+' · 16:15 '+gcAfLb_('自動補發（今天沒人發）','auto send (nobody sent today)','ផ្ញើស្វ័យប្រវត្តិ (ថ្ងៃនេះគ្មាននរណាផ្ញើ)');
   return {text:txt,real:real,auto:auto,sentBefore:sentBefore,canSend:true};
 }
 
@@ -213,10 +258,11 @@ function gcAfOne_(tool,now,dry){
     if(data.sentBefore)return Object.assign(info,{status:'already-sent'});
     if(!data.canSend)return Object.assign(info,{status:'nothing-to-send',text:data.text});
     if(dry)return Object.assign(info,{status:'preview',text:data.text});
+    if(gcAfSent_(tool,day,readCanonicalAuditRecords_(tool,false)))return Object.assign(info,{status:'already-sent(recheck)',sentBefore:true});
     p.setProperty(key,JSON.stringify({state:'sending',at:new Date().toISOString()}));
     var page=tool==='temperature'?'ac_gascheck_temperature_v2.html':'ac_gascheck_cleaning_v2.html';
     var res=tgSendResult_(CFG.CHAT_ID,data.text,{inline_keyboard:[[{text:'📊 開啟平台 / Open Dashboard',url:CFG.BASE_URL+page}]]});
-    if(!res||!res.ok||res.messageId==null){p.setProperty(key,JSON.stringify({state:'failed',err:String(res&&res.error||'').slice(0,200),at:new Date().toISOString()}));return Object.assign(info,{status:'failed-will-retry',error:res&&res.error});}
+    if(!res||!res.ok||res.messageId==null){p.setProperty(key,JSON.stringify({state:'sending',err:String(res&&res.error||'').slice(0,200),at:new Date().toISOString()}));return Object.assign(info,{status:'unknown-delivery-no-retry',error:res&&res.error});}
     p.setProperty(key,JSON.stringify({state:'sent',messageId:String(res.messageId),at:new Date().toISOString()}));
     try{writeActivity_({event:'telegram_auto',tool:tool,reportMonth:day.slice(0,7),period:'day',mode:'summary',scope:'all',slot:'all',ref:day,count:1,note:(data.est&&data.est.length)||(data.auto&&data.auto.length)?'system-autofill':'system-send-real',sender:'system'});}catch(e1){Logger.log('[af activity] '+e1);}
     if((data.est&&data.est.length)||(data.auto&&data.auto.length))try{gcAfSaveAuto_(tool,day,data,res.messageId);}catch(e2){Logger.log('[af save] '+e2);}
@@ -225,7 +271,7 @@ function gcAfOne_(tool,now,dry){
 }
 function gcAfRun_(now,dry,only){
   var d=gcAfNow_(now),out={day:d.day,hour:d.hour,results:[]};
-  var tools=only?[only]:Object.keys(GC_AF_HOUR).filter(function(t){return dry||GC_AF_HOUR[t]===d.hour;});
+  var tools=(only?[only]:Object.keys(GC_AF_HOUR)).filter(function(t){return dry||(GC_AF_HOUR[t]===d.hour&&d.minute>=GC_AF_MINUTE[t]);});
   if(!tools.length)return Object.assign(out,{status:'outside-window'});
   var off='';try{off=gcAfOffDay_(d.day);}catch(e){return Object.assign(out,{status:'calendar-unavailable-no-send',error:String(e&&e.message||e)});}
   if(off)return Object.assign(out,{status:'non-working:'+off});
