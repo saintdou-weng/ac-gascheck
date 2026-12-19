@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-TW">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
@@ -223,14 +224,14 @@ select.fi{cursor:pointer}textarea.fi{min-height:60px;resize:vertical}
     <button class="lb" onclick="i18n.set('km')">ខ្មែរ</button>
   </div>
 </div>
-<div class="tabs" id="main-tabs">
-  <div class="tab" data-tab="dash" onclick="ui.tab('dash')">📊 <span data-i="t-dash">總覽與記錄</span></div>
-  <div class="tab active" data-tab="rec" onclick="ui.tab('rec')">✏️ <span data-i="t-rec">新增記錄</span></div>
-  <div class="tab" data-tab="map" onclick="ui.tab('map')">🗺️ <span data-i="t-map">垃圾桶地圖</span></div>
-  <div class="tab" data-tab="sixs" onclick="ui.tab('sixs')">⭐ <span data-i="t-sixs">6S 檢查</span></div>
-  <div class="tab" data-tab="areas" onclick="ui.tab('areas')">📍 <span data-i="t-areas">區域管理</span></div>
-  <div class="tab" data-tab="people" onclick="ui.tab('people')">👥 <span data-i="t-people">人員與分工</span></div>
-  <div class="tab" data-tab="cfg" onclick="ui.tab('cfg')">⚙️ <span data-i="t-cfg">設定</span></div>
+<div class="tabs" id="main-tabs" data-vrt-menu-order="cleaning-tabs">
+  <div class="tab" data-tab="dash" onclick="ui.tab('dash')" role="tab" tabindex="0" data-vrt-menu-key="dash">📊 <span data-i="t-dash">總覽與記錄</span></div>
+  <div class="tab active" data-tab="rec" onclick="ui.tab('rec')" role="tab" tabindex="0" data-vrt-menu-key="rec">✏️ <span data-i="t-rec">新增記錄</span></div>
+  <div class="tab" data-tab="map" onclick="ui.tab('map')" role="tab" tabindex="0" data-vrt-menu-key="map">🗺️ <span data-i="t-map">垃圾桶地圖</span></div>
+  <div class="tab" data-tab="sixs" onclick="ui.tab('sixs')" role="tab" tabindex="0" data-vrt-menu-key="sixs">⭐ <span data-i="t-sixs">6S 檢查</span></div>
+  <div class="tab" data-tab="areas" onclick="ui.tab('areas')" role="tab" tabindex="0" data-vrt-menu-key="areas" data-vrt-menu-fixed>📍 <span data-i="t-areas">區域管理</span></div>
+  <div class="tab" data-tab="people" onclick="ui.tab('people')" role="tab" tabindex="0" data-vrt-menu-key="people" data-vrt-menu-fixed>👥 <span data-i="t-people">人員與分工</span></div>
+  <div class="tab" data-tab="cfg" onclick="ui.tab('cfg')" role="tab" tabindex="0" data-vrt-menu-key="cfg" data-vrt-menu-fixed>⚙️ <span data-i="t-cfg">設定</span></div>
 </div>
 
 <!-- ═══ DASHBOARD ═══ -->

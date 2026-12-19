@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
@@ -632,14 +633,14 @@ document.addEventListener('click',function(e){try{
 </header>
 
 <!-- NAV TABS -->
-<nav class="nav-tabs">
-  <button class="tab-btn active" onclick="showTab('entry')" id="tab-entry">📋 <span data-key="tab_entry">Data Entry</span></button>
-  <button class="tab-btn" onclick="showTab('analysis')" id="tab-analysis">📊 <span data-key="tab_analysis">Analysis</span></button>
-  <button class="tab-btn" onclick="showTab('photos')" id="tab-photos">📷 <span data-key="tab_photos">Photos</span></button>
-  <button class="tab-btn" onclick="showTab('history')" id="tab-history">🗂 <span data-key="tab_history">History</span></button>
-  <button class="tab-btn" onclick="showTab('import')" id="tab-import">📥 <span data-key="tab_import">Import Excel</span></button>
-  <button class="tab-btn" onclick="showTab('alerts')" id="tab-alerts">⚠️ <span data-key="tab_alerts">Alerts</span> <span id="alert-badge" style="display:none;background:var(--red-500);color:white;border-radius:10px;padding:1px 6px;font-size:10px;"></span></button>
-  <button class="tab-btn" onclick="showTab('telegram')" id="tab-telegram">✈️ <span data-key="tab_telegram">Telegram</span></button>
+<nav class="nav-tabs" data-vrt-menu-order="waterdrum-tabs">
+  <button class="tab-btn active" onclick="showTab('entry')" id="tab-entry" data-vrt-menu-key="entry">📋 <span data-key="tab_entry">Data Entry</span></button>
+  <button class="tab-btn" onclick="showTab('analysis')" id="tab-analysis" data-vrt-menu-key="analysis">📊 <span data-key="tab_analysis">Analysis</span></button>
+  <button class="tab-btn" onclick="showTab('photos')" id="tab-photos" data-vrt-menu-key="photos">📷 <span data-key="tab_photos">Photos</span></button>
+  <button class="tab-btn" onclick="showTab('history')" id="tab-history" data-vrt-menu-key="history">🗂 <span data-key="tab_history">History</span></button>
+  <button class="tab-btn" onclick="showTab('import')" id="tab-import" data-vrt-menu-key="import" data-vrt-menu-fixed>📥 <span data-key="tab_import">Import Excel</span></button>
+  <button class="tab-btn" onclick="showTab('alerts')" id="tab-alerts" data-vrt-menu-key="alerts">⚠️ <span data-key="tab_alerts">Alerts</span> <span id="alert-badge" style="display:none;background:var(--red-500);color:white;border-radius:10px;padding:1px 6px;font-size:10px;"></span></button>
+  <button class="tab-btn" onclick="showTab('telegram')" id="tab-telegram" data-vrt-menu-key="telegram" data-vrt-menu-fixed>✈️ <span data-key="tab_telegram">Telegram</span></button>
 </nav>
 
 <!-- MAIN -->

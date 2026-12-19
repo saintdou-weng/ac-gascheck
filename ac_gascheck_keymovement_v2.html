@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
@@ -242,27 +243,27 @@ table tr:last-child td { border-bottom: none; }
 </div>
 
 <!-- NAV -->
-<div class="nav">
-  <button class="nav-btn active" onclick="showSection('dashboard')" id="nav-dashboard">
+<div class="nav" data-vrt-menu-order="keymovement-tabs">
+  <button class="nav-btn active" onclick="showSection('dashboard')" id="nav-dashboard" data-vrt-menu-key="dashboard">
     <span class="icon">📊</span><span data-i18n="nav_dashboard">儀表板</span>
   </button>
-  <button class="nav-btn" onclick="showSection('record')" id="nav-record">
+  <button class="nav-btn" onclick="showSection('record')" id="nav-record" data-vrt-menu-key="record">
     <span class="icon">📝</span><span data-i18n="nav_record">新增記錄</span>
   </button>
-  <button class="nav-btn" onclick="showSection('list')" id="nav-list">
+  <button class="nav-btn" onclick="showSection('list')" id="nav-list" data-vrt-menu-key="list">
     <span class="icon">📋</span><span data-i18n="nav_list">記錄列表</span>
   </button>
-  <button class="nav-btn" onclick="showSection('analytics')" id="nav-analytics">
+  <button class="nav-btn" onclick="showSection('analytics')" id="nav-analytics" data-vrt-menu-key="analytics">
     <span class="icon">📈</span><span data-i18n="nav_analytics">數據分析</span>
   </button>
-  <button class="nav-btn" onclick="showSection('import')" id="nav-import">
+  <button class="nav-btn" onclick="showSection('import')" id="nav-import" data-vrt-menu-key="import" data-vrt-menu-fixed>
     <span class="icon">📂</span><span data-i18n="nav_import">匯入歷史</span>
   </button>
-  <button class="nav-btn" onclick="showSection('anomaly')" id="nav-anomaly">
+  <button class="nav-btn" onclick="showSection('anomaly')" id="nav-anomaly" data-vrt-menu-key="anomaly">
     <span class="icon">⚠️</span><span data-i18n="nav_anomaly">異常警報</span>
     <span id="anomaly-badge" style="background:#c0392b;color:#fff;border-radius:10px;padding:0 6px;font-size:0.72rem;font-weight:700;display:none">0</span>
   </button>
-  <button class="nav-btn" onclick="showSection('settings')" id="nav-settings">
+  <button class="nav-btn" onclick="showSection('settings')" id="nav-settings" data-vrt-menu-key="settings" data-vrt-menu-fixed>
     <span class="icon">⚙️</span><span data-i18n="nav_settings">設置</span>
   </button>
 </div>

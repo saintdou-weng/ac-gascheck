@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-TW">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
@@ -237,12 +238,12 @@ select.bi{cursor:pointer}
   </div>
 </div>
 
-<div class="tabs" id="tab-bar">
-  <div class="tab" data-tab="modB" onclick="switchTab('modB')">🗑️ <span data-i="tab-b">Waste 廢料</span></div>
-  <div class="tab" data-tab="modA" onclick="switchTab('modA')">♻️ <span data-i="tab-a">Recycle 回收</span></div>
-  <div class="tab" data-tab="report" onclick="switchTab('report')">📊 <span data-i="tab-report">報表分析</span></div>
-  <div class="tab" data-tab="photos" onclick="switchTab('photos')">📷 <span data-i="tab-photos">照片</span></div>
-  <div class="tab" data-tab="history" onclick="switchTab('history')">📋 <span data-i="tab-hist">歷史記錄</span></div>
+<div class="tabs" id="tab-bar" data-vrt-menu-order="ehs-tabs">
+  <div class="tab" data-tab="modB" onclick="switchTab('modB')" role="tab" tabindex="0" data-vrt-menu-key="modB">🗑️ <span data-i="tab-b">Waste 廢料</span></div>
+  <div class="tab" data-tab="modA" onclick="switchTab('modA')" role="tab" tabindex="0" data-vrt-menu-key="modA">♻️ <span data-i="tab-a">Recycle 回收</span></div>
+  <div class="tab" data-tab="report" onclick="switchTab('report')" role="tab" tabindex="0" data-vrt-menu-key="report">📊 <span data-i="tab-report">報表分析</span></div>
+  <div class="tab" data-tab="photos" onclick="switchTab('photos')" role="tab" tabindex="0" data-vrt-menu-key="photos">📷 <span data-i="tab-photos">照片</span></div>
+  <div class="tab" data-tab="history" onclick="switchTab('history')" role="tab" tabindex="0" data-vrt-menu-key="history">📋 <span data-i="tab-hist">歷史記錄</span></div>
 </div>
 
 <div class="main">

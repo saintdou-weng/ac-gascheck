@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-TW">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
@@ -270,14 +271,14 @@ select.fi{cursor:pointer}
 </div>
 
 <!-- TABS -->
-<div class="tabs">
-  <div class="tab" data-tab="apply" onclick="ui.tab('apply')">📋 <span data-i="t-apply">申請表單</span></div>
-  <div class="tab" data-tab="insp" onclick="ui.tab('insp')">🔍 <span data-i="t-insp">設施巡查</span></div>
-  <div class="tab" data-tab="records" onclick="ui.tab('records')">🗂️ <span data-i="t-records">記錄查詢</span></div>
-  <div class="tab" data-tab="dash" onclick="ui.tab('dash')">📊 <span data-i="t-dash">總覽</span></div>
-  <div class="tab" data-tab="roster" onclick="ui.tab('roster')">👥 <span data-i="t-roster">在住總表</span></div>
-  <div class="tab" data-tab="viol" onclick="ui.tab('viol')">🚫 <span data-i="t-viol">違規記錄</span></div>
-  <div class="tab" data-tab="settings" onclick="ui.tab('settings')">⚙️ <span data-i="t-settings">設定</span></div>
+<div class="tabs" data-vrt-menu-order="dormitory-tabs">
+  <div class="tab" data-tab="apply" onclick="ui.tab('apply')" role="tab" tabindex="0" data-vrt-menu-key="apply">📋 <span data-i="t-apply">申請表單</span></div>
+  <div class="tab" data-tab="insp" onclick="ui.tab('insp')" role="tab" tabindex="0" data-vrt-menu-key="insp">🔍 <span data-i="t-insp">設施巡查</span></div>
+  <div class="tab" data-tab="records" onclick="ui.tab('records')" role="tab" tabindex="0" data-vrt-menu-key="records">🗂️ <span data-i="t-records">記錄查詢</span></div>
+  <div class="tab" data-tab="dash" onclick="ui.tab('dash')" role="tab" tabindex="0" data-vrt-menu-key="dash">📊 <span data-i="t-dash">總覽</span></div>
+  <div class="tab" data-tab="roster" onclick="ui.tab('roster')" role="tab" tabindex="0" data-vrt-menu-key="roster">👥 <span data-i="t-roster">在住總表</span></div>
+  <div class="tab" data-tab="viol" onclick="ui.tab('viol')" role="tab" tabindex="0" data-vrt-menu-key="viol">🚫 <span data-i="t-viol">違規記錄</span></div>
+  <div class="tab" data-tab="settings" onclick="ui.tab('settings')" role="tab" tabindex="0" data-vrt-menu-key="settings" data-vrt-menu-fixed>⚙️ <span data-i="t-settings">設定</span></div>
 </div>
 
 <!-- ═══ DASHBOARD ═══ -->

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-Hant">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-Hant">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <script src="./gc-theme.js?v=20261123b"></script>
@@ -287,12 +288,12 @@ tbody tr:hover{background:var(--bg);}
   </div>
 </div></div>
 <!-- TABS -->
-<div class="tabs">
-  <button class="tab" id="tab-dash" onclick="showTab('dash')">📊 <span id="i-tab-dash">總覽與記錄</span></button>
-  <button class="tab on" id="tab-rec" onclick="showTab('rec')">✏️ <span id="i-tab-rec">記錄</span></button>
-  <button class="tab" id="tab-zones" onclick="showTab('zones')">🏭 <span id="i-tab-zones">區域</span></button>
-  <button class="tab" id="tab-alert" onclick="showTab('alert')">⚠️ <span id="i-tab-alert">異常</span> <span class="tbadge" id="abadge" style="display:none">0</span></button>
-  <button class="tab" id="tab-set" onclick="showTab('set')">⚙️ <span id="i-tab-set">設定</span></button>
+<div class="tabs" data-vrt-menu-order="temperature-tabs">
+  <button class="tab" id="tab-dash" onclick="showTab('dash')" data-vrt-menu-key="dash">📊 <span id="i-tab-dash">總覽與記錄</span></button>
+  <button class="tab on" id="tab-rec" onclick="showTab('rec')" data-vrt-menu-key="rec">✏️ <span id="i-tab-rec">記錄</span></button>
+  <button class="tab" id="tab-zones" onclick="showTab('zones')" data-vrt-menu-key="zones" data-vrt-menu-fixed>🏭 <span id="i-tab-zones">區域</span></button>
+  <button class="tab" id="tab-alert" onclick="showTab('alert')" data-vrt-menu-key="alert">⚠️ <span id="i-tab-alert">異常</span> <span class="tbadge" id="abadge" style="display:none">0</span></button>
+  <button class="tab" id="tab-set" onclick="showTab('set')" data-vrt-menu-key="set" data-vrt-menu-fixed>⚙️ <span id="i-tab-set">設定</span></button>
 </div>
 <div class="main">
 
