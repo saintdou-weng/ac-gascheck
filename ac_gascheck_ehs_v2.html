@@ -7,7 +7,7 @@
 <script src="./gc-theme.js?v=20261123b"></script>
 <script src="./gc-mobile.js?v=20261122c"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VRT Recycle / Waste</title>
+<title>PSJ Recycle / Waste</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://saintdou-weng.github.io/PSJERP/vrt-ac-look-v1.js?v=20261210.1"></script>
@@ -222,13 +222,14 @@ select.bi{cursor:pointer}
 <script src="./gc-import-hub.js?v=20261022a"></script>
 <script src="./ac-report-doc.js?v=20261022a"></script>
 <script src="./gc-report.js?v=20261022a"></script>
+<link rel="icon" type="image/svg+xml" href="psj-w-brand.svg?v=20261220.1">
 </head>
 <body>
 <div class="topbar">
   <span class="topbar-icon">♻️</span>
   <div>
     <div class="topbar-title" id="tt-title" data-i="title">VRT 回收／廢料管理</div>
-    <div class="topbar-sub" id="ts-sub">Vantage River Textiles · Sihanoukville</div>
+    <div class="topbar-sub" id="ts-sub">Sihanoukville</div>
   </div>
   <div style="flex:1"></div>
   <div class="lang-toggle">
@@ -544,7 +545,7 @@ function setLang(l){
     if(typeof GC!=='undefined'&&GC.i18n&&GC.i18n.lang!==l)GC.i18n.set(l);
     applyEhsStaticLanguage();
     document.title=ehsT('title');
-    const stamp=document.getElementById('ts-sub');if(stamp){const now=new Date(),locale=l==='zh'?'zh-TW':(l==='km'?'km-KH':'en-GB');stamp.textContent='Vantage River Textiles · '+now.toLocaleString(locale,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
+    const stamp=document.getElementById('ts-sub');if(stamp){const now=new Date(),locale=l==='zh'?'zh-TW':(l==='km'?'km-KH':'en-GB');stamp.textContent='PSJ · '+now.toLocaleString(locale,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
     ['a-p-year','b-p-year','r-year','h-year'].forEach(function(id){const s=document.getElementById(id);if(!s)return;Array.from(s.options).forEach(function(o){if(o.value)o.textContent=ehsYearLabel(+o.value);else o.textContent=ehsText('全年份','All years','គ្រប់ឆ្នាំ');});});
     ['a-p-month','b-p-month','r-month','h-month'].forEach(function(id){const s=document.getElementById(id);if(!s)return;Array.from(s.options).forEach(function(o){if(o.value)o.textContent=ehsMonthLabel(+o.value);else o.textContent=ehsText('全年','All year','ពេញមួយឆ្នាំ');});});
     if(document.getElementById('a-p-year')&&document.getElementById('a-p-year').options.length){renderAAnalysis();renderBAnalysis();renderReport();renderABatch();renderBBatch();renderEhsEditBanners();const active=document.querySelector('.tab-content.active');if(active&&active.id==='tab-history')queryHistory();}
@@ -2050,7 +2051,7 @@ function ehsTgCfg(){return window.__ehsGcCfg||{read:ehsReadAll,dateField:'date',
     const hy=document.getElementById('h-year'); const allOpt=document.createElement('option');allOpt.value='';hy.insertBefore(allOpt,hy.firstChild);
     addARow();addBRow();
     setLang(lang);
-    const tick=()=>{const now=new Date();const locale=lang==='zh'?'zh-TW':(lang==='km'?'km-KH':'en-GB');document.getElementById('ts-sub').textContent='Vantage River Textiles · '+now.toLocaleString(locale,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});};
+    const tick=()=>{const now=new Date();const locale=lang==='zh'?'zh-TW':(lang==='km'?'km-KH':'en-GB');document.getElementById('ts-sub').textContent='PSJ · '+now.toLocaleString(locale,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});};
     tick();setInterval(tick,30000);
     let first='modB';try{const last=sessionStorage.getItem(EHS_LAST_TAB_KEY);if(last&&document.getElementById('tab-'+last))first=last;}catch(e){}
     switchTab(first);
