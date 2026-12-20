@@ -1,6 +1,6 @@
 {
   "id": "/ac-gascheck/app/",
-  "name": "AC GASCheck 總務巡檢",
+  "name": "PSJ GASCheck 總務巡檢",
   "short_name": "GASCheck",
   "description": "總務巡檢：資產、清潔、宿舍、溫濕度、水桶、鑰匙",
   "lang": "zh-Hant",
