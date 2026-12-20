@@ -179,9 +179,13 @@ html[data-fiber-home="gc"].vp-flatc a.mb[data-gc-home-card="1"]{background-image
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#0891B2;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">💧</div><div><div class="mb-zh" id="n-water">水桶管理</div><div class="mb-en" id="s-water">Water Drum</div></div><div class="mb-arr">↗</div>
   </a>
-  <a class="mb full" data-vt="off" data-gc-home-card="1" href="ac_gascheck_temperature_v2.html?v=20261209.1">
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="ac_gascheck_temperature_v2.html?v=20261209.1">
     <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#4F6EF7;border-radius:3px 0 0 3px"></div>
     <div class="mb-ic">🌡️</div><div><div class="mb-zh" id="n-temp">溫度記錄</div><div class="mb-en" id="s-temp">Temperature &amp; Humidity</div></div><div class="mb-arr">↗</div>
+  </a>
+  <a class="mb" data-vt="off" data-gc-home-card="1" href="../ac-audit/vrt_training_v1.html?from=gascheck">
+    <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#0E766C;border-radius:3px 0 0 3px"></div>
+    <div class="mb-ic">🎓</div><div><div class="mb-zh" id="n-training">培訓計劃</div><div class="mb-en" id="s-training">清潔・化學品</div></div><div class="mb-arr">↗</div>
   </a>
 </div>
 
@@ -286,8 +290,8 @@ var TXT = {
     url_empty:'⚠ URL 不能為空', url_bad:'⚠ URL 格式錯誤（需為 script.google.com/macros/s/…/exec）', url_dev:'⚠ 請使用 /exec，不要用 /dev', gas_saved:'✅ 雲端網址已儲存', bad_json:'雲端回應格式錯誤',
     tg_sent:'✅ Telegram 已發送', tg_fail:'Telegram 發送失敗', tg_noconfirm:'Telegram 未回傳送達確認（No delivery confirmation）',
     menu_local:'📊 本機記錄', menu_unit:'筆',
-    n:{asset:'資產管理',dorm:'宿舍管理',clean:'清潔管理',key:'鑰匙管理',ehs:'EHS 環境',water:'水桶管理',temp:'溫度記錄'},
-    s:{asset:'登記・標籤・異動',dorm:'入住・檢查・違規',clean:'區域清潔・6S',key:'借出・歸還',ehs:'廢料・環境',water:'送水・費用',temp:'溫濕度巡檢'},
+    n:{asset:'資產管理',dorm:'宿舍管理',clean:'清潔管理',key:'鑰匙管理',ehs:'EHS 環境',water:'水桶管理',temp:'溫度記錄',training:'培訓計劃'},
+    s:{asset:'登記・標籤・異動',dorm:'入住・檢查・違規',clean:'區域清潔・6S',key:'借出・歸還',ehs:'廢料・環境',water:'送水・費用',temp:'溫濕度巡檢',training:'清潔・化學品'},
   },
   en:{
     hub_title:'⇧ Smart import', hub_sub:'Drop msg / Excel / zip here; routed to the right module, then send the summary',
@@ -305,8 +309,8 @@ var TXT = {
     url_empty:'⚠ URL cannot be empty', url_bad:'⚠ Invalid URL (must be script.google.com/macros/s/…/exec)', url_dev:'⚠ Use the /exec URL, not /dev', gas_saved:'✅ Cloud URL saved', bad_json:'Unexpected cloud response',
     tg_sent:'✅ Telegram sent', tg_fail:'Telegram send failed', tg_noconfirm:'No delivery confirmation from Telegram',
     menu_local:'📊 Records on this phone', menu_unit:'',
-    n:{asset:'Assets',dorm:'Dormitory',clean:'Cleaning',key:'Keys',ehs:'EHS',water:'Water Drums',temp:'Temperature'},
-    s:{asset:'Register · labels · moves',dorm:'Move-in · inspections',clean:'Areas · 6S',key:'Issue · return',ehs:'Waste · environment',water:'Deliveries · cost',temp:'Temperature & humidity'},
+    n:{asset:'Assets',dorm:'Dormitory',clean:'Cleaning',key:'Keys',ehs:'EHS',water:'Water Drums',temp:'Temperature',training:'Training'},
+    s:{asset:'Register · labels · moves',dorm:'Move-in · inspections',clean:'Areas · 6S',key:'Issue · return',ehs:'Waste · environment',water:'Deliveries · cost',temp:'Temperature & humidity',training:'Cleaning · Chemicals'},
   },
   km:{
     hub_title:'⇧ នាំចូលឆ្លាតវៃ', hub_sub:'ទម្លាក់ msg / Excel / zip នៅទីនេះ',
@@ -322,8 +326,8 @@ var TXT = {
     url_empty:'⚠ URL មិនអាចទទេ', url_bad:'⚠ URL មិនត្រឹមត្រូវ', url_dev:'⚠ សូមប្រើ /exec មិនមែន /dev', gas_saved:'✅ បានរក្សាទុក URL', bad_json:'ចម្លើយពី Cloud មិនត្រឹមត្រូវ',
     tg_sent:'✅ បានផ្ញើ Telegram', tg_fail:'ផ្ញើ Telegram បរាជ័យ', tg_noconfirm:'Telegram មិនបានបញ្ជាក់ការផ្ញើ',
     menu_local:'📊 កំណត់ត្រាលើទូរសព្ទនេះ', menu_unit:'',
-    n:{asset:'ទ្រព្យសម្បត្តិ',dorm:'អន្តេវាសិកដ្ឋាន',clean:'ការសម្អាត',key:'សោ',ehs:'EHS បរិស្ថាន',water:'ធុងទឹក',temp:'សីតុណ្ហភាព'},
-    s:{asset:'ចុះបញ្ជី · ស្លាក · ផ្លាស់ប្ដូរ',dorm:'ចូលស្នាក់នៅ · ត្រួតពិនិត្យ',clean:'តំបន់ · 6S',key:'ខ្ចី · ប្រគល់',ehs:'សំណល់ · បរិស្ថាន',water:'ដឹកទឹក · ចំណាយ',temp:'សីតុណ្ហភាព និងសំណើម'},
+    n:{asset:'ទ្រព្យសម្បត្តិ',dorm:'អន្តេវាសិកដ្ឋាន',clean:'ការសម្អាត',key:'សោ',ehs:'EHS បរិស្ថាន',water:'ធុងទឹក',temp:'សីតុណ្ហភាព',training:'ផែនការបណ្តុះបណ្តាល'},
+    s:{asset:'ចុះបញ្ជី · ស្លាក · ផ្លាស់ប្ដូរ',dorm:'ចូលស្នាក់នៅ · ត្រួតពិនិត្យ',clean:'តំបន់ · 6S',key:'ខ្ចី · ប្រគល់',ehs:'សំណល់ · បរិស្ថាន',water:'ដឹកទឹក · ចំណាយ',temp:'សីតុណ្ហភាព និងសំណើម',training:'ការសម្អាត · សារធាតុគីមី'},
   }
 };
 
@@ -355,7 +359,7 @@ function applyLang() {
   document.getElementById('ha-tg').textContent     = 'Telegram';
   document.title = d.title;
   document.documentElement.lang = LANG==='zh'?'zh-TW':LANG;
-  ['asset','dorm','clean','key','ehs','water','temp'].forEach(function(m){
+  ['asset','dorm','clean','key','ehs','water','temp','training'].forEach(function(m){
     var ne=document.getElementById('n-'+m); var se=document.getElementById('s-'+m);
     if(ne&&d.n&&d.n[m]) ne.textContent=d.n[m];
     if(se&&d.s&&d.s[m]) se.textContent=d.s[m];
