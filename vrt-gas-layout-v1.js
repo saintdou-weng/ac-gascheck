@@ -181,3 +181,6 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 
 /* Scoped compact toolbar on existing PSJ layouts. */
 (()=>{const d=document,id='psj-compact-tools-loader-v1';if(window.top!==window.self||d.getElementById(id)||new URLSearchParams(location.search).has('qr'))return;const s=d.createElement('script');s.id=id;s.src='/ac-admin/shared/psj-compact-tools-v1.js?v=20261220.1';s.defer=true;(d.head||d.documentElement).append(s);})();
+
+/* Home section controls are integrated in the existing home-card editor. */
+(()=>{const d=document,id='psj-home-3d-layout-loader';if(window.top!==window||d.getElementById(id)||new URLSearchParams(location.search).has('qr'))return;const s=d.createElement('script');s.id=id;s.src='/ac-admin/shared/psj-home-3d-layout-v1.js?v=20261220.1';d.head.append(s);})();
