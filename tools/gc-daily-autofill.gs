@@ -204,6 +204,7 @@ function gcAfSaveAuto_(tool,day,data,msgId){
 function gcAfOne_(tool,now,dry){
   // Temporarily pause only this automatic report; manual dispatch and previews stay available.
   if(!dry&&tool==='cleaning'&&PropertiesService.getScriptProperties().getProperty('GC_CLEANING_AUTOSEND_RESUMED')!=='yes')return {tool:tool,status:'paused-by-operator'};
+  if(!dry&&tool==='temperature'&&PropertiesService.getScriptProperties().getProperty('GC_TEMPERATURE_AUTOSEND_RESUMED')!=='yes')return {tool:tool,status:'paused-by-operator'};
   var d=gcAfNow_(now),day=d.day;
   var lock=LockService.getScriptLock();if(!lock.tryLock(20000))return {tool:tool,status:'busy'};
   try{
@@ -288,6 +289,7 @@ function gcWkTempBuild_(w){
   return {text:txt,rows:rows.length,canSend:rows.length>0||en>0};
 }
 function gcWkOne_(now,dry,force){
+  if(!dry&&PropertiesService.getScriptProperties().getProperty('GC_TEMPERATURE_AUTOSEND_RESUMED')!=='yes')return {tool:'temperature',status:'paused-by-operator'};
   var w=gcWkRange_(now),tool='temperature';
   var lock=LockService.getScriptLock();if(!lock.tryLock(20000))return {tool:tool,status:'busy'};
   try{
