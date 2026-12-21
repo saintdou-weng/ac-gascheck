@@ -202,6 +202,8 @@ function gcAfSaveAuto_(tool,day,data,msgId){
   p.getKeys().forEach(function(k){var m=k.match(/^gc_autofill_[a-z]+_(\d{4}-\d{2})$/);if(m&&m[1]<keep)p.deleteProperty(k);});
 }
 function gcAfOne_(tool,now,dry){
+  // Temporarily pause only this automatic report; manual dispatch and previews stay available.
+  if(!dry&&tool==='cleaning'&&PropertiesService.getScriptProperties().getProperty('GC_CLEANING_AUTOSEND_RESUMED')!=='yes')return {tool:tool,status:'paused-by-operator'};
   var d=gcAfNow_(now),day=d.day;
   var lock=LockService.getScriptLock();if(!lock.tryLock(20000))return {tool:tool,status:'busy'};
   try{
