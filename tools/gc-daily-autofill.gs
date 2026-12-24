@@ -310,12 +310,26 @@ function gcWkOne_(now,dry,force){
 function gcWeeklyPreview(){var n=new Date(),d=Number(Utilities.formatDate(n,CFG.TZ,'u'));var r=gcWkOne_(new Date(n.getTime()+((8-d)%7)*864e5),true,true);Logger.log(JSON.stringify(r,null,1));if(r.text)Logger.log(r.text);return r;}
 function gcWeeklyEnable(){PropertiesService.getScriptProperties().setProperty('GC_WEEKLY_ENABLED','yes');Logger.log('GC_WEEKLY_ENABLED=yes '+gcDailyAutofillInstall());}
 function gcDailyAutofillPreview(){var r=gcAfRun_(new Date(),true);Logger.log(JSON.stringify(r,null,1));return r;}
+/* 12/24 Paul：停掉每日自動補發（清潔 17:00 自填、溫濕度 16:00 推估／代發）。
+ * 兩個開關分開：每日補發只看 GC_DAILY_AUTOFILL_ENABLED；週一溫濕度週摘要只看 GC_WEEKLY_ENABLED。
+ * 停補發＝GC_DAILY_AUTOFILL_ENABLED=no（gcDailyAutofillPause），觸發器保留給週摘要用。 */
 function gcDailyAutofillJob(){
-  if(PropertiesService.getScriptProperties().getProperty('GC_DAILY_AUTOFILL_ENABLED')!=='yes')return;
-  var h=Number(Utilities.formatDate(new Date(),CFG.TZ,'H'));
-  if(h===GC_WK_HOUR&&PropertiesService.getScriptProperties().getProperty('GC_WEEKLY_ENABLED')==='yes'&&gcWkFirstWorkday_(gcWkRange_(new Date()))){try{console.log(JSON.stringify(gcWkOne_(new Date(),false,false)));}catch(e){console.log('weekly blocked '+e);}}
+  var P=PropertiesService.getScriptProperties(),h=Number(Utilities.formatDate(new Date(),CFG.TZ,'H'));
+  if(h===GC_WK_HOUR&&P.getProperty('GC_WEEKLY_ENABLED')==='yes'&&gcWkFirstWorkday_(gcWkRange_(new Date()))){try{console.log(JSON.stringify(gcWkOne_(new Date(),false,false)));}catch(e){console.log('weekly blocked '+e);}}
+  if(P.getProperty('GC_DAILY_AUTOFILL_ENABLED')!=='yes')return;
   if(Object.keys(GC_AF_HOUR).every(function(t){return GC_AF_HOUR[t]!==h;}))return;
   console.log(JSON.stringify(gcAfRun_(new Date(),false)));
+}
+/** 停每日自動補發（清潔、溫濕度），週一溫濕度週摘要和觸發器不動。 */
+function gcDailyAutofillPause(){
+  PropertiesService.getScriptProperties().setProperty('GC_DAILY_AUTOFILL_ENABLED','no');
+  return gcAutofillStatus();
+}
+/** 只讀：兩個開關和觸發器數量。 */
+function gcAutofillStatus(){
+  var P=PropertiesService.getScriptProperties(),h='gcDailyAutofillJob';
+  var r='GC_DAILY_AUTOFILL_ENABLED='+P.getProperty('GC_DAILY_AUTOFILL_ENABLED')+' GC_WEEKLY_ENABLED='+P.getProperty('GC_WEEKLY_ENABLED')+' triggers='+ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()===h;}).length;
+  Logger.log(r);return r;
 }
 function gcDailyAutofillInstall(){
   var h='gcDailyAutofillJob',list=ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()===h;});
