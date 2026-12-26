@@ -1121,9 +1121,10 @@ GC.attendance = (() => {
     return out;
   }
   function configuredUrl() {
-    const keys = ['ac_attendance_gas_url','attendance_gas_url','ac_hra_gas_url','hra_gas_url','ac_hra_pay_gas_url','hrpay_gas_url'];
+    /* 2026-12-26 出勤在 HRA Portal 雲端：先讀共用的 vrt_att_cloud_v1_url，沒有就用 HRA Portal GAS（不再退到 HRA-PAY 雲端） */
+    const keys = ['vrt_att_cloud_v1_url','ac_attendance_gas_url','attendance_gas_url','ac_hra_gas_url','hra_gas_url'];
     for (const k of keys) { try { const v=localStorage.getItem(k); if (/^https:\/\/script\.google\.com\/macros\/s\//.test(v || '')) return v; } catch(e) {} }
-    return '';
+    return 'https://script.google.com/macros/s/AKfycbya4jZG7YixRmumt9vKA-5Cv92jP8fi_o4toiU-8J2exQCYBhBsLOtN4kX9hoKqzp12/exec';
   }
   async function remoteValues(start, end) {
     const url = configuredUrl(); if (!url) return [];
