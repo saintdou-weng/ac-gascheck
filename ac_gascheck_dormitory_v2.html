@@ -407,13 +407,13 @@ select.fi{cursor:pointer}
     <div class="rsc"><div class="rsv" id="rs-hist">0</div><div class="rsl" data-i="dr-hist-n">歷史筆數</div></div>
   </div>
   <div class="card" id="dr-expat-card" data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🏢</span><span class="ch-tl" data-i="dr-expat-title">外籍宿舍在住</span><span style="flex:1"></span>
-      <label style="font-size:10px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="dr-expat-all" onchange="dormRooms.render()"><span data-i="dr-incl-left">含已離職</span></label></div>
+      <div class="dr-flt"><select id="dr-expat-status" onchange="dormRooms.render()"><option value="current" data-i="dr-per-cur">目前在住</option><option value="unassigned" data-i="dr-unassigned">未分房／待核對</option><option value="left" data-i="dr-incl-left">已離職</option><option value="all" data-i="all">全部</option></select><input id="dr-expat-q" data-i-ph="dr-q" oninput="dormRooms.render()" placeholder="姓名／房號／工號"></div></div>
     <div class="tw"><table class="rt"><thead><tr>
       <th>#</th><th data-i="th-name">姓名</th><th data-i="dr-pos">職位</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="dr-contract">合同起迄</th><th data-i="dr-join">入職</th><th data-i="dr-leave">離職</th><th></th>
     </tr></thead><tbody id="roster-expat-body"></tbody></table></div>
     <div class="dr-note" id="dr-expat-src"></div>
   </div>
-  <div class="card" id="dr-local-card" data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span></div>
+  <div class="card" id="dr-local-card" data-vrt-fold-kind="list"><div class="ch"><span class="ch-ic">🏘️</span><span class="ch-tl" data-i="dr-local-title">當地宿舍在住</span><span style="flex:1"></span><span id="dr-local-count"></span></div><div class="dr-flt"><select id="dr-local-status" onchange="dormRooms.render()"><option value="all" data-i="all">全部</option><option value="dorm" data-i="loc-localDorm">宿舍</option><option value="container" data-i="dr-container">廠內貨櫃屋</option><option value="unknown" data-i="dr-unassigned">未分房／待核對</option></select><input id="dr-local-q" data-i-ph="dr-q" oninput="dormRooms.render()" placeholder="姓名／房號／工號"></div>
     <div class="tw"><table class="rt"><thead><tr>
       <th>#</th><th data-i="th-name">姓名</th><th data-i="f-gender">性別</th><th data-i="th-id">工號</th><th data-i="th-dept">部門</th><th data-i="th-room">房號</th><th data-i="th-movein">搬入日</th><th data-i="f-phone">電話</th><th></th>
     </tr></thead><tbody id="roster-body"></tbody></table></div>
@@ -1372,13 +1372,16 @@ var ui = (() => {
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════
+function dormIdKey(v){const id=String(v==null?'':v).trim();return /^\d+$/.test(id)?id.replace(/^0+(?=\d)/,''):id;}
+function dormEventDate(r){return dormParseDate(String(r.date||r.timestamp||'').trim().replace(/^["']|["']$/g,''));}
+function dormApprovedEvents(list){return dormLive(list).filter(r=>dormStatusCode(r.status)==='approved'&&String(r.type||'').trim()&&dormIdKey(r.idNo)&&dormEventDate(r)&&dormEventDate(r)<=today_str()).sort((a,b)=>dormEventDate(a).localeCompare(dormEventDate(b))||dormStamp(a)-dormStamp(b));}
 function dormResidents(list){
-  const byId={};
-  dormLive(list).filter(r=>dormStatusCode(r.status)==='approved')
-    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))
-    .forEach(r=>{ const id=String(r.idNo||'').trim(); if(!id)return; if(dormTypeCode(r.type)==='in') byId[id]=r; else delete byId[id]; });
+  const byId=Object.create(null);
+  dormApprovedEvents(list).forEach(r=>{const id=dormIdKey(r.idNo);if(dormTypeCode(r.type)==='in')byId[id]=r;else delete byId[id];});
   return byId;
 }
+function dormPostBaseline(list){return new Set(dormApprovedEvents(list).filter(r=>dormEventDate(r)>=DORM_HRA_BASELINE.since).map(r=>dormIdKey(r.idNo)));}
+
 var dash = (() => {
   const render = () => {
     const db=state.db();
@@ -1688,16 +1691,16 @@ function removeItem(i){ if(state.getItems().length<=1){toast(T('keep-one'),'warn
 var roster = (() => {
   /* 在住名單：宿舍申請算出的在住，扣掉例外搬出的，加上例外在住（資料取自 HRA 名單，沒有房號） */
   const list = () => {
-    const nk=v=>String(v==null?'':v).trim().replace(/^0+/,''),out=new Set(DORM_HRA_BASELINE.outIds.map(nk)),inn=new Set(DORM_HRA_BASELINE.inIds.map(nk));
-    const rows=Object.values(dormResidents(state.db().records)).filter(r=>!out.has(nk(r.idNo)));
+    const nk=dormIdKey,out=new Set(DORM_HRA_BASELINE.outIds.map(nk)),inn=new Set(DORM_HRA_BASELINE.inIds.map(nk)),post=dormPostBaseline(state.db().records);
+    const rows=Object.values(dormResidents(state.db().records)).filter(r=>!out.has(nk(r.idNo))||post.has(nk(r.idNo)));
     const have=new Set(rows.map(r=>nk(r.idNo))),h=dormHra.read();
-    ((h&&h.list)||[]).forEach(x=>{const k=nk(x.idNo);if(inn.has(k)&&!have.has(k)){have.add(k);rows.push({idNo:x.idNo,name:x.name,gender:/^f/i.test(x.gender)?'Female':/^m/i.test(x.gender)?'Male':x.gender,department:x.department,roomNo:'',date:'',phone:'',_hra:true});}});
+    ((h&&h.list)||[]).forEach(x=>{const k=nk(x.idNo);if(inn.has(k)&&!have.has(k)&&!post.has(k)){have.add(k);rows.push({idNo:x.idNo,name:x.name,gender:/^f/i.test(x.gender)?'Female':/^m/i.test(x.gender)?'Male':x.gender,department:x.department,position:x.position||'',accommodationType:x.type||'',roomNo:'',date:'',phone:'',_hra:true});}});
     return rows;
   };
   const load = async () => {
     const rows=list();
     sv2('rs-count',rows.length);setTimeout(()=>dormHra.render(),0);
-    sv2('rs-rooms',new Set(rows.map(r=>r.roomNo)).size);
+    sv2('rs-rooms',new Set(rows.map(r=>r.roomNo).filter(Boolean)).size);
     sv2('rs-male',rows.filter(r=>dormGenderCode(r.gender)==='Male').length);
     sv2('rs-female',rows.filter(r=>dormGenderCode(r.gender)==='Female').length);
     const tbody=document.getElementById('roster-body');
@@ -1712,7 +1715,7 @@ var roster = (() => {
   };
   const remove = (idNo) => {
     if(!confirm(T('roster-remove-q',{id:idNo})))return;
-    const db=state.db(),cur=dormResidents(db.records)[String(idNo)]||{},ts=_localTS();
+    const db=state.db(),cur=dormResidents(db.records)[dormIdKey(idNo)]||{},ts=_localTS();
     db.records.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),timestamp:ts,updatedAt:ts,type:dormTypeStored('out'),status:dormStatusStored('approved'),
       idNo:String(idNo),name:cur.name||'',gender:cur.gender||'',department:cur.department||'',roomNo:cur.roomNo||'',date:today_str(),reason:'',manualRemoval:true,items:[],photos:[]});
     state.save(); load(); dash.render(); dormScheduleSync('roster_remove'); toast(T('removed'));
@@ -2678,8 +2681,8 @@ const DORM_HRA_BASELINE={since:'2026-10',
   inIds:['0372','1559','3236','4139','5376','5425','5527','5549','5623','5660','5676','5773','5803','5804'], // HRA 有、宿舍沒申請 → 算在住
   outIds:['5597','5626','5816','5924']};                                                                    // 有申請、HRA 沒有 → 算已搬出
 const dormHra=(()=>{
-  let _cache=null,_inflight=null;
-  const idKey=v=>String(v==null?'':v).trim().replace(/^0+/,'');
+  let _cache=null,_inflight=null,_loadError=false;
+  const idKey=dormIdKey;
   const read=()=>{if(_cache)return _cache;try{_cache=JSON.parse(localStorage.getItem(DORM_HRA_KEY)||'null');}catch(e){_cache=null;}return _cache;};
   const fetchJson=async(q,ms)=>{const ctl=typeof AbortController!=='undefined'?new AbortController():null;const tm=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},ms||30000);
     try{const r=await fetch(DORM_HRA_URL+'?'+q,{cache:'no-store',signal:ctl?ctl.signal:undefined});return await r.json();}finally{clearTimeout(tm);}};
@@ -2689,30 +2692,30 @@ const dormHra=(()=>{
     const buckets=Object.keys((m&&(m.counts||m.hashes))||{});
     if(!buckets.length)throw new Error('HRA welfare: no data');
     const rows=[];let next=0;
-    const worker=async()=>{while(next<buckets.length){const b=buckets[next++];let ok=false;for(let t=0;t<3&&!ok;t++){try{rowsOf(await fetchJson('action=smartBucket&tool=welfare&bucket='+encodeURIComponent(b),30000)).forEach(r=>rows.push(r));ok=true;}catch(e){}}}};
+    const worker=async()=>{while(next<buckets.length){const b=buckets[next++];let ok=false;for(let t=0;t<3&&!ok;t++){try{const j=await fetchJson('action=smartBucket&tool=welfare&bucket='+encodeURIComponent(b),30000);const d=j&&(j.data||j);if(!d||j.ok===false||!Array.isArray(d.records||d.list||(Array.isArray(d)?d:null)))throw new Error('Invalid bucket');const rr=rowsOf(j),expected=m.counts&&m.counts[b];if(typeof expected==='number'&&rr.length!==expected)throw new Error('Incomplete bucket');rr.forEach(r=>rows.push(r));ok=true;}catch(e){}}if(!ok)throw new Error('HRA bucket unavailable: '+b);}};
     await Promise.all(Array.from({length:14},worker));
-    const members=rows.filter(r=>r&&!r._deleted&&r._kind==='members'&&r.accommodation&&r.status!=='stopped'&&/^\d{4}-\d{2}/.test(String(r.period||'')));
+    const members=rows.filter(r=>r&&!r._deleted&&r._kind==='members'&&/^\d{4}-\d{2}/.test(String(r.period||'')));
     const period=members.map(r=>String(r.period).slice(0,7)).sort().pop()||'';
-    const latest=new Map();members.filter(r=>String(r.period).slice(0,7)===period).forEach(r=>latest.set(idKey(r.employeeId),{idNo:String(r.employeeId||''),name:r.name||'',gender:r.gender||'',department:r.department||'',type:r.accommodationType||''}));
+    const latest=new Map(),yes=v=>v===true||v===1||/^(true|yes|1|y|✓)$/i.test(String(v));members.filter(r=>String(r.period).slice(0,7)===period&&idKey(r.employeeId)).sort((a,b)=>String(a.updatedAt||'').localeCompare(String(b.updatedAt||''))).forEach(r=>latest.set(idKey(r.employeeId),r));for(const [k,r] of latest){if(!yes(r.accommodation)||r.status==='stopped'){latest.delete(k);continue;}latest.set(k,{idNo:String(r.employeeId||''),name:r.name||'',gender:r.gender||'',department:r.department||'',position:r.position||r.title||'',type:r.accommodationType||''});}
     const summ=rows.filter(r=>r&&!r._deleted&&r._kind==='summaries'&&String(r.period||'').slice(0,7)===period).pop()||null;
     const moves=rows.filter(r=>r&&!r._deleted&&r._kind==='movements'&&/dorm_(in|out)/.test(String(r.action||''))&&String(r.date||'')>=period).map(r=>({date:String(r.date||'').slice(0,10),action:r.action,idNo:String(r.employeeId||''),name:r.name||''}));
     const out={at:Date.now(),period,list:Array.from(latest.values()),expat:summ?Number(summ.accommodationExpat)||0:0,local:summ?Number(summ.accommodationLocal)||0:null,moves};
-    _cache=out;try{localStorage.setItem(DORM_HRA_KEY,JSON.stringify(out));}catch(e){}
+    _loadError=false;_cache=out;try{localStorage.setItem(DORM_HRA_KEY,JSON.stringify(out));}catch(e){}
     return out;
   };
   const get=async(force)=>{const c=read();if(!force&&c&&Date.now()-c.at<DORM_HRA_TTL)return c;
-    if(!_inflight)_inflight=load().catch(e=>{try{console.warn('[dorm] HRA check failed',e);}catch(x){}return read();}).finally(()=>{_inflight=null;});
+    if(!_inflight)_inflight=load().catch(e=>{try{_loadError=true;console.warn('[dorm] HRA check failed',e);}catch(x){}return read();}).finally(()=>{_inflight=null;});
     return _inflight;};
   const diff=(h)=>{
     h=h||read();if(!h||!h.list)return null;
     const res=dormResidents(state.db().records),resMap=new Map(Object.entries(res).map(([k,v])=>[idKey(k),v]));
     const hraMap=new Map(h.list.map(x=>[idKey(x.idNo),x]));
     const matched=[],missing=[],extra=[],excepted=[];
-    const bIn=new Set(DORM_HRA_BASELINE.inIds.map(idKey)),bOut=new Set(DORM_HRA_BASELINE.outIds.map(idKey));
-    hraMap.forEach((x,k)=>{if(resMap.has(k))matched.push(Object.assign({},x,{roomNo:resMap.get(k).roomNo||''}));else if(bIn.has(k))excepted.push(x);else missing.push(x);});
-    resMap.forEach((x,k)=>{if(hraMap.has(k))return;const o={idNo:String(x.idNo||''),name:x.name||'',roomNo:x.roomNo||'',department:x.department||''};if(bOut.has(k))excepted.push(o);else extra.push(o);});
+    const bIn=new Set(DORM_HRA_BASELINE.inIds.map(idKey)),bOut=new Set(DORM_HRA_BASELINE.outIds.map(idKey)),post=dormPostBaseline(state.db().records);
+    hraMap.forEach((x,k)=>{if(resMap.has(k))matched.push(Object.assign({},x,{roomNo:resMap.get(k).roomNo||''}));else if(bIn.has(k)&&!post.has(k))excepted.push(x);else missing.push(x);});
+    resMap.forEach((x,k)=>{if(hraMap.has(k))return;const o={idNo:String(x.idNo||''),name:x.name||'',roomNo:x.roomNo||'',department:x.department||''};if(bOut.has(k)&&!post.has(k))excepted.push(o);else extra.push(o);});
     const male=h.list.filter(x=>/^m/i.test(x.gender)||x.gender==='男').length,female=h.list.filter(x=>/^f/i.test(x.gender)||x.gender==='女').length;
-    return {period:h.period,at:h.at,total:h.list.length,expat:h.expat||0,male,female,matched,missing,extra,excepted,ok:!missing.length&&!extra.length};
+    return {period:h.period,at:h.at,total:h.list.length,expat:h.expat||0,male,female,matched,missing,extra,excepted,summaryLocal:h.local,stale:_loadError||Date.now()-h.at>DORM_HRA_TTL,ok:!_loadError&&Date.now()-h.at<=DORM_HRA_TTL&&!missing.length&&!extra.length&&h.local!==null&&h.local===h.list.length};
   };
   const render=()=>{
     const el=document.getElementById('hra-check');if(!el)return;
@@ -2723,7 +2726,7 @@ const dormHra=(()=>{
       <div class="hra-kpi"><span>🏠 ${esc(T('hra-list',{p:d.period}))} <b>${d.total}</b>${d.expat?' · '+esc(T('hra-expat'))+' <b>'+d.expat+'</b>':''}</span><span>✅ ${esc(T('hra-matched'))} <b>${d.matched.length}</b></span>${d.excepted.length?`<span>📌 ${esc(T('hra-excepted'))} <b>${d.excepted.length}</b></span>`:''}<span style="color:var(--dim)">${esc(T('hra-checked',{t:new Date(d.at).toLocaleString()}))}</span></div>
       ${d.missing.length?`<div class="hra-sec">➕ ${esc(T('hra-missing'))} · ${d.missing.length}</div><div class="hra-list">${d.missing.map(who).join('')}</div>`:''}
       ${d.extra.length?`<div class="hra-sec">➖ ${esc(T('hra-extra'))} · ${d.extra.length}</div><div class="hra-list">${d.extra.map(who).join('')}</div>`:''}`;
-    if(d.total){sv2('rs-count',d.total);}
+    if(d.stale||d.summaryLocal==null||d.summaryLocal!==d.total)el.insertAdjacentHTML('afterbegin','<div class="hra-verdict ih-warn">⚠️ '+esc(T('dr-incomplete'))+' · '+esc(String(d.total))+' / '+esc(String(d.summaryLocal??'—'))+'</div>');
   };
   const refresh=async(force)=>{if(force)toast(T('hra-loading'));await get(!!force);render();try{dash.render();}catch(e){}if(force)toast(T('hra-done'),'success');};
   return {get,diff,render,refresh,read};
@@ -3006,7 +3009,7 @@ function buildDormTelegram(opt){
 var dormRooms=(()=>{
   const TXT={
     'dr-noroom':['未登記房號','No room recorded','មិនទាន់កត់លេខបន្ទប់'],'dr-hist-n':['歷史筆數','History rows','ប្រវត្តិ'],
-    'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],'dr-per-d':['某一天','A day','មួយថ្ងៃ'],'dr-per-w':['某一週','A week','មួយសប្តាហ៍'],'dr-per-mm':['某個月','A month','មួយខែ'],'dr-per-yy':['某一年','A year','មួយឆ្នាំ'],'dr-per-tip':['依房間歷史推算：本地看已核准的入住／搬出申請，外籍看房間歷史登記。','From room history: local = approved move-in/out, expat = room history entries.','ពីប្រវត្តិបន្ទប់'],'dr-per-ttl':['{p} 住過的人','Residents during {p}','អ្នកស្នាក់នៅ {p}'],'dr-out-unk':['已搬出（日期待查）','Moved out (date unknown)','បានចេញ (មិនដឹងថ្ងៃ)'],
+    'dr-incomplete':['HRA 明細與彙總不符／待核對','HRA detail vs summary: check required','ត្រូវផ្ទៀងផ្ទាត់បញ្ជី HRA'],'dr-unassigned':['未分房／待核對','Unassigned / verify','មិនទាន់កំណត់បន្ទប់'],'dr-container':['廠內貨櫃屋','Factory container housing','ផ្ទះកុងតឺន័រក្នុងរោងចក្រ'],'dr-expat-title':['外籍宿舍在住','Expat dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានបរទេស'],'dr-local-title':['當地宿舍在住','Local dorm residents','អ្នកស្នាក់នៅអន្តេវាសិកដ្ឋានក្នុងស្រុក'],'dr-all-years':['全部年份','All years','គ្រប់ឆ្នាំ'],'dr-per-d':['某一天','A day','មួយថ្ងៃ'],'dr-per-w':['某一週','A week','មួយសប្តាហ៍'],'dr-per-mm':['某個月','A month','មួយខែ'],'dr-per-yy':['某一年','A year','មួយឆ្នាំ'],'dr-per-tip':['依房間歷史推算：本地看已核准的入住／搬出申請，外籍看房間歷史登記。','From room history: local = approved move-in/out, expat = room history entries.','ពីប្រវត្តិបន្ទប់'],'dr-per-ttl':['{p} 住過的人','Residents during {p}','អ្នកស្នាក់នៅ {p}'],'dr-out-unk':['已搬出（日期待查）','Moved out (date unknown)','បានចេញ (មិនដឹងថ្ងៃ)'],
     'dr-incl-left':['含已離職','Include left','រួមអ្នកឈប់'],'dr-pos':['職位','Position','មុខតំណែង'],'dr-contract':['合同起迄','Contract','កិច្ចសន្យា'],
     'dr-join':['入職','Joined','ចូលធ្វើការ'],'dr-leave':['離職','Left','ឈប់'],'dr-hist-title':['房間歷史（誰住哪房、何時入住／搬出）','Room history (who, which room, when)','ប្រវត្តិបន្ទប់'],
     'dr-per-all':['全部期間','All time','គ្រប់ពេល'],'dr-per-cur':['目前在住','Living now','កំពុងស្នាក់នៅ'],'dr-per-y':['今年','This year','ឆ្នាំនេះ'],'dr-per-m':['本月','This month','ខែនេះ'],
@@ -3029,7 +3032,7 @@ var dormRooms=(()=>{
   };
   try{const D=i18n.dict;Object.keys(TXT).forEach(k=>{D.zh[k]=TXT[k][0];D.en[k]=TXT[k][1];D.km[k]=TXT[k][2];});}catch(e){}
   const TOOL='dormitory_roomhist',KS={expat:'foreignDorm',local:'localDorm'};
-  const nk=v=>String(v==null?'':v).trim().replace(/^0+/,'');
+  const nk=dormIdKey;
   const nn=v=>String(v==null?'':v).toLowerCase().replace(/[\s.\-_()（）]/g,'');
   const d10=v=>{v=String(v==null?'':v).trim();if(!v)return '';if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Math.round((+v-25569)*864e5));return d.toISOString().slice(0,10);}
     const m=v.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
@@ -3049,16 +3052,16 @@ var dormRooms=(()=>{
     const E=ls('vrt_employees')||{},C=ls('vrt_contracts')||{},X=ls('vrt_terminations')||{};const out=[];
     Object.values(E).forEach(e=>{if(!e||!e.name)return;const cs=Object.values(C).filter(c=>c&&c.empId===e.id).sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate)));
       const t=Object.values(X).filter(x=>x&&x.empId===e.id).sort((a,b)=>String(a.lastDay).localeCompare(String(b.lastDay))).pop();
-      const lc=cs[cs.length-1];out.push({name:e.name,position:e.position||'',nat:e.nationality||'',join:cs[0]?d10(cs[0].startDate):'',cStart:lc?d10(lc.startDate):'',cEnd:lc?d10(lc.endDate):'',leave:t?d10(t.lastDay):'',src:'contract'});});
-    if(!out.length)HREXP.forEach(r=>{const cs=(r.contracts||[]).slice().sort((a,b)=>String(a.start).localeCompare(String(b.start)));const lc=cs[cs.length-1];out.push({name:r.name,position:r.position||'',nat:r.nationality||'',join:d10(r.joinDate||''),cStart:lc?d10(lc.start):'',cEnd:lc?d10(lc.end):'',leave:d10(r.leaveDate||''),src:'psjhr'});});
+      const lc=cs[cs.length-1];out.push({name:e.name,idNo:e.empNo||e.idNo||'',position:e.position||'',nat:e.nationality||'',join:cs[0]?d10(cs[0].startDate):'',cStart:lc?d10(lc.startDate):'',cEnd:lc?d10(lc.endDate):'',leave:t?d10(t.lastDay):'',src:'contract'});});
+    if(!out.length)HREXP.forEach(r=>{const cs=(r.contracts||[]).slice().sort((a,b)=>String(a.start).localeCompare(String(b.start)));const lc=cs[cs.length-1];out.push({name:r.name,idNo:r.empNo||'',position:r.position||'',nat:r.nationality||'',join:d10(r.joinDate||''),cStart:lc?d10(lc.start):'',cEnd:lc?d10(lc.end):'',leave:d10(r.leaveDate||''),src:'psjhr'});});
     return out;
   };
   /* ── 本地歷史：已核准搬入／搬出申請自動配對 ── */
   const autoLocal=()=>{
     const out=[],open={};
-    dormLive(state.db().records).filter(r=>dormStatusCode(r.status)==='approved').sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(r=>{
-      const id=String(r.idNo||'').trim();if(!id)return;const t=dormTypeCode(r.type),dt=d10(r.date||r.timestamp);
-      if(t==='in'){if(open[id]){open[id].to=dt;}const h={id:'a_'+(r.id||id+dt),kind:'local',name:r.name||'',idNo:id,room:String(r.roomNo||''),from:dt,to:'',src:'auto'};out.push(h);open[id]=h;}
+    dormApprovedEvents(state.db().records).forEach(r=>{
+      const id=nk(r.idNo);if(!id)return;const t=dormTypeCode(r.type),dt=dormEventDate(r);
+      if(t==='in'){if(open[id]&&open[id].room===String(r.roomNo||''))return;if(open[id]){open[id].to=dt;}const h={id:'a_'+(r.id||id+dt),kind:'local',name:r.name||'',idNo:id,room:String(r.roomNo||''),from:dt,to:'',src:'auto'};out.push(h);open[id]=h;}
       else{if(open[id]){open[id].to=dt;delete open[id];}else out.push({id:'a_'+(r.id||id+dt),kind:'local',name:r.name||'',idNo:id,room:String(r.roomNo||''),from:'',to:dt,src:'auto'});}
     });
     return out;
@@ -3066,20 +3069,20 @@ var dormRooms=(()=>{
   const allHist=()=>{const m=live(),keys=new Set(m.map(r=>r.kind+'|'+nk(r.idNo)+'|'+nn(r.name)+'|'+r.room+'|'+r.from));
     const man=new Set(m.filter(r=>r.kind==='expat').map(r=>nn(r.name)));
     return m.concat(autoLocal().filter(r=>!keys.has(r.kind+'|'+nk(r.idNo)+'|'+nn(r.name)+'|'+r.room+'|'+r.from)),hrExpHist().filter(r=>!man.has(nn(r.name))));};
-  const sameP=(h,p)=>{if(p.idNo&&h.idNo&&nk(p.idNo)===nk(h.idNo))return true;const a=nn(h.name),b=nn(p.name);return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=3&&(a.indexOf(b)===0||b.indexOf(a)===0)));};
-  const openOf=(p,kind)=>allHist().filter(h=>h.kind===kind&&!h.to&&sameP(h,p)).sort((a,b)=>String(b.from).localeCompare(String(a.from)))[0]||null;
+  const sameP=(h,p)=>{if(p.idNo&&h.idNo)return nk(p.idNo)===nk(h.idNo);const a=nn(h.name),b=nn(p.name);return !!a&&a===b;};
+  const openOf=(p,kind)=>allHist().filter(h=>h.kind===kind&&h.room&&(!h.from||d10(h.from)<=today())&&(!h.to||d10(h.to)>today())&&sameP(h,p)).sort((a,b)=>String(b.from).localeCompare(String(a.from)))[0]||null;
   const lastOf=(p,kind)=>allHist().filter(h=>h.kind===kind&&sameP(h,p)).sort((a,b)=>String(b.from||b.to).localeCompare(String(a.from||a.to)))[0]||null;
   const roomTag=r=>r?'<span class="dr-room">'+esc(r)+'</span>':'<span class="dr-none">'+esc(T('dr-none'))+'</span>';
-  let expatRows=[];
+  let expatRows=[],expatUnassigned=0;
   const renderExpat=()=>{
     const tb=document.getElementById('roster-expat-body');if(!tb)return 0;
-    const all=document.getElementById('dr-expat-all')&&document.getElementById('dr-expat-all').checked,td=today();
+    const mode=document.getElementById('dr-expat-status')?.value||'current',q=(document.getElementById('dr-expat-q')?.value||'').toLowerCase().trim(),td=today();
     let list=expats();const src=document.getElementById('dr-expat-src');
     if(src)src.textContent=list.length?(list[0].src==='psjhr'?T('dr-src-hr',{n:list.length}):T('dr-src-ok',{n:list.length})):T('dr-src-none');
     /* 歷史裡有、合約沒有的外籍人員也列（例如還沒建合約） */
     allHist().filter(h=>h.kind==='expat').forEach(h=>{if(!list.some(p=>sameP(h,p)))list.push({name:h.name,position:'',nat:'',join:'',cStart:'',cEnd:'',leave:'',src:'hist',idNo:h.idNo});});
     list.forEach(p=>{p.cur=openOf(p,'expat');p.last=p.cur||lastOf(p,'expat');p.left=!!(p.leave&&p.leave<td)||(!p.cur&&p.src==='hist');});
-    const shown=list.filter(p=>all||!p.left).sort((a,b)=>(a.left-b.left)||(!a.cur-!b.cur)||String(a.cur?a.cur.room:'').localeCompare(String(b.cur?b.cur.room:''),undefined,{numeric:true})||String(a.name).localeCompare(String(b.name)));
+    const unique=new Map();list.forEach(p=>{const key=p.cur?'room-record:'+(p.cur.id||[nk(p.cur.idNo),nn(p.cur.name),p.cur.room,p.cur.from].join('|')):p.idNo?'id:'+nk(p.idNo):'name:'+nn(p.name);if(!unique.has(key)||unique.get(key).left&&!p.left)unique.set(key,p);});const people=Array.from(unique.values());const current=people.filter(p=>!p.left&&p.cur).length;expatUnassigned=people.filter(p=>!p.left&&!p.cur).length;const shown=people.filter(p=>(mode==='all'||(mode==='current'&&!p.left&&p.cur)||(mode==='unassigned'&&!p.left&&!p.cur)||(mode==='left'&&p.left))&&(!q||[p.name,p.idNo,p.position,p.cur?.room].some(v=>String(v||'').toLowerCase().includes(q)))).sort((a,b)=>(a.left-b.left)||(!a.cur-!b.cur)||String(a.cur?a.cur.room:'').localeCompare(String(b.cur?b.cur.room:''),undefined,{numeric:true})||String(a.name).localeCompare(String(b.name)));
     expatRows=shown;
     tb.innerHTML=shown.length?shown.map((p,i)=>`<tr class="${p.left?'dr-left':''}">
       <td>${i+1}</td><td><strong>${esc(p.name)}</strong>${p.nat?' <small>'+esc(p.nat)+'</small>':''}</td><td>${esc(p.position)}</td>
@@ -3087,15 +3090,15 @@ var dormRooms=(()=>{
       <td>${esc(p.cStart?p.cStart+' → '+p.cEnd:'')}</td><td>${esc(p.join)}</td><td>${esc(p.leave)}</td>
       <td>${p.left?'':`<button class="dr-mv" onclick="dormRooms.move(${i})">${esc(T(p.cur?'dr-move':'dr-set'))}</button>`}</td></tr>`).join('')
       :`<tr><td colspan="9" class="es"><span class="esi">🏢</span>${esc(T('dr-expat-empty'))}</td></tr>`;
-    return shown.filter(p=>!p.left).length;
+    return current;
   };
   /* 本地名單：補上沒有房號的人（HRA 例外在住）從歷史找最後房號 */
   const fillLocalRooms=()=>{
     const tb=document.getElementById('roster-body');if(!tb)return {n:0,no:0};let no=0,n=0;
-    tb.querySelectorAll('tr').forEach(tr=>{const c=tr.children;if(c.length<9)return;n++;const room=c[5].textContent.trim();
-      if(!room){const h=openOf({idNo:c[3].textContent.trim(),name:c[1].textContent.trim()},'local')||lastOf({idNo:c[3].textContent.trim(),name:''},'local');
+    tb.querySelectorAll('tr').forEach(tr=>{const c=tr.children;if(c.length<9)return;n++;const room=c[5].querySelector('.dr-none')?'':c[5].textContent.trim();
+      if(!room||c[5].querySelector('.dr-none')){const h=openOf({idNo:c[3].textContent.trim(),name:c[1].textContent.trim()},'local');
         if(h&&h.room)c[5].innerHTML=roomTag(h.room);else{c[5].innerHTML=roomTag('');no++;}}});
-    return {n,no};
+    const query=(document.getElementById('dr-local-q')?.value||'').toLowerCase().trim(),mode=document.getElementById('dr-local-status')?.value||'all';const rows=new Map(roster.list().map(r=>[nk(r.idNo),r]));let shown=0;tb.querySelectorAll('tr').forEach(tr=>{const c=tr.children;if(c.length<9)return;const r=rows.get(nk(c[3].textContent))||{},room=c[5].querySelector('.dr-none')?'':c[5].textContent.trim();const container=/container|貨櫃|កុងតឺន័រ/i.test([room,r.accommodationType].join(' '));const type=container?'container':room?'dorm':'unknown';tr.hidden=!(mode==='all'||mode===type)||!!query&&![c[1].textContent,c[3].textContent,c[4].textContent,room].some(v=>v.toLowerCase().includes(query));if(!tr.hidden)shown++;});const count=document.getElementById('dr-local-count');if(count)count.textContent=shown+' / '+n;return {n,no};
   };
   const inPer=(h,per)=>{const td=today(),f=h.from||'0000',t=h.to==='?'?(h.from||'0000'):(h.to||'9999');if(per==='cur')return !h.to||(h.to!=='?'&&h.to>=td);if(per==='y'){const y=td.slice(0,4);return f<=y+'-12-31'&&t>=y+'-01-01';}
     if(per==='m'){const m=td.slice(0,7);return f<=m+'-31'&&t>=m+'-01';}return true;};
@@ -3141,7 +3144,7 @@ var dormRooms=(()=>{
   const setPer=()=>{const di=$('dr-p-date');if(di&&!di.value)di.value=today();applyView();};
   const render=()=>{
     const ne=renderExpat(),lr=fillLocalRooms();
-    sv2('rs-expat',ne);sv2('rs-local',lr.n);sv2('rs-noroom',lr.no+expatRows.filter(p=>!p.left&&!p.cur).length);
+    sv2('rs-expat',ne);sv2('rs-local',lr.n);sv2('rs-noroom',lr.no+expatUnassigned);
     renderHist();fillLists();applyView();try{i18n.apply(document.getElementById('pane-roster'));}catch(e){}
   };
   const fillLists=()=>{
