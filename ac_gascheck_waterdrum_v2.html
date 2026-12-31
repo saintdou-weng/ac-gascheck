@@ -1236,7 +1236,7 @@ function populateSelects() {
   const years = [];
   /* 2026-11-22：年份清單包含所有有資料的年份（原本只有近 3 年，較舊的月份選不到） */
   let minY=now.getFullYear()-3;try{getAllKeys().forEach(k=>{const y=+k.split('_')[1];if(y>=2000&&y<minY)minY=y;});}catch(e){}
-  for(let y = minY; y <= now.getFullYear()+1; y++) years.push(y);
+  for(let y = minY; y <= Math.max(2030,now.getFullYear()+3); y++) years.push(y); /* 2026-12-31：至少開到 2030 */
   const months = T('month_names');
 
   ['sel-year','modal-year','an-year','alert-year','tg-year'].forEach(id => {

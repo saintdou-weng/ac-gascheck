@@ -630,7 +630,8 @@ function buildYearSelect(selId,changeHandler){
   const now=new Date();
   sel.innerHTML='';
   let minY=now.getFullYear()-3;try{const d0=loadLocal();(d0.gate||[]).concat(d0.internal||[]).forEach(function(r){const y0=+String(ehsYmd(r&&r.date)).slice(0,4);if(y0>=2015&&y0<minY)minY=y0;});}catch(e){}
-  for(let y=now.getFullYear();y>=minY;y--){
+  /* 2026-12-31：年份至少開到 2030，之後一律往後多 3 年 */
+  for(let y=Math.max(2030,now.getFullYear()+3);y>=minY;y--){
     const o=document.createElement('option');o.value=y;o.textContent=ehsYearLabel(y);
     if(y===now.getFullYear())o.selected=true;
     sel.appendChild(o);

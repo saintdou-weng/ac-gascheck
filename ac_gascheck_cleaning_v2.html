@@ -844,7 +844,7 @@ var de = (() => {
     const found=new Set([new Date().getFullYear(),_ref.getFullYear()]);
     try{(state.db().records||[]).forEach(r=>{const y=Number(String(r.date||'').slice(0,4));if(y>=2000&&y<=2100)found.add(y);});}catch(e){}
     const min=Math.min.apply(null,Array.from(found)),max=Math.max.apply(null,Array.from(found));
-    for(let y=min-1;y<=max+1;y++)found.add(y);
+    for(let y=min-1;y<=Math.max(2030,max+3);y++)found.add(y); /* 2026-12-31：至少開到 2030 */
     return Array.from(found).sort((a,b)=>b-a);
   };
   const refsFor = year => {

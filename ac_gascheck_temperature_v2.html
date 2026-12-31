@@ -1226,7 +1226,7 @@ function tempPeriodRange(period,ref){
 function tempOverviewYears(){
   const found=new Set([new Date().getFullYear(),_tempOverviewRef.getFullYear()]);
   getR().forEach(r=>{const y=Number(String(r.d||'').slice(0,4));if(y>=2000&&y<=2100)found.add(y);});
-  const a=Array.from(found),min=Math.min.apply(null,a),max=Math.max.apply(null,a);for(let y=min-1;y<=max+1;y++)found.add(y);
+  const a=Array.from(found),min=Math.min.apply(null,a),max=Math.max.apply(null,a);for(let y=min-1;y<=Math.max(2030,max+3);y++)found.add(y); /* 2026-12-31：至少開到 2030 */
   return Array.from(found).sort((a,b)=>b-a);
 }
 function tempOverviewRefs(year){
