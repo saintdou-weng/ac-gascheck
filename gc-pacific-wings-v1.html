@@ -11,7 +11,7 @@ const TOTAL=100;
 let save={stage:1,highest:1,score:0,coins:0,difficulty:1,auto:true,mute:false,contrast:true,...DEFAULT};
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')save={...save,...v}}catch{}
 save.highest=Math.max(1,Math.floor(Number(save.highest)||1));save.stage=clamp(Math.floor(Number(save.stage)||1),1,save.highest);save.difficulty=clamp(Number(save.difficulty)||0,0,3);
-let mode='menu',pausedFrom='play',stage=save.stage,testStage=false, clock=0, dt=0,last=0,frames=0, pointer=null, keys=new Set(),particles=[],floaters=[],ac=null, audioNext=0;
+let mode='menu',pausedFrom='play',stage=save.stage,testStage=false, clock=0, dt=0,last=0,frames=0, pointer=null, keys=new Set(),particles=[],floaters=[],ac=null, audioNext=0,continueUntil=0;
 const diff=()=>DIFF[save.difficulty];
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch{}}
 function audio(){if(save.mute)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch{}}
@@ -26,14 +26,14 @@ function burst(x,y,color='#ffb33b',n=18){for(let i=0;i<n&&particles.length<220;i
 function popup(t,x,y,c='#f9e79c'){if(floaters.length<24)floaters.push({t,x,y,c,life:1.2})}
 function fx(dt){particles=particles.filter(p=>(p.t-=dt)>0);for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.97}floaters=floaters.filter(p=>(p.life-=dt)>0);for(let p of floaters)p.y-=20*dt}
 function drawFx(){for(let p of particles){ctx.globalAlpha=Math.min(1,p.t*3);circle(p.x,p.y,p.r,p.c)}ctx.globalAlpha=1;for(let p of floaters){ctx.globalAlpha=Math.min(1,p.life*2);text(p.t,p.x,p.y,13,p.c)}ctx.globalAlpha=1}
-function score(n){save.score+=n;save.coins+=Math.max(1,Math.floor(n/100))}
+function score(n){save.score+=n;save.coins+=Math.max(1,Math.floor(n/100));persist()}
 function setMode(m){mode=m;keys.clear();pointer=null;paintMenu()}
 function paintMenu(){const ov=$('#overlay'),p=$('#panel');ov.hidden=mode==='play'||mode==='chairs';if(ov.hidden)return;const opts='<label>難度 <select id="menuDiff">'+DIFF.map((d,i)=>'<option value="'+i+'" '+(save.difficulty===i?'selected':'')+'>'+d.name+'</option>').join('')+'</select></label>';
 let title='',body='',actions=[];
 if(mode==='menu'){title=TITLE;body=INTRO+'<div class="row">'+opts+'</div>'+menuExtra();actions=[['開始第 '+save.stage+' 關',()=>launch(save.stage),1],['選關／測試',()=>setMode('select')]]}
 if(mode==='select'){title='選擇關卡';body='<p>已解鎖 '+save.highest+' 關 · '+(save.highest>TOTAL?'無盡挑戰已開放':'完成第 '+TOTAL+' 關開啟無盡')+'</p><div class="row"><label>關卡<input id="pickStage" type="number" min="1" max="99999" value="'+save.stage+'"></label>'+opts+'</div>';actions=[['開始已解鎖關卡',()=>{let n=Math.floor(Number($('#pickStage').value)||1);if(n>save.highest){$('#pickStage').value=save.highest;return}launch(clamp(n,1,save.highest))},1],['試玩指定關卡（不解鎖）',()=>launch(clamp(Math.floor(+$('#pickStage').value||1),1,99999),true)],['返回',()=>setMode('menu')]]}
-if(mode==='pause'){title='作戰暫停';body='<div class="row">'+opts+'</div>'+pauseExtra();actions=[['繼續作戰',()=>setMode(pausedFrom),1],['重開本關（保留裝備）',()=>launch(stage,testStage)],['選關',()=>setMode('select')],['返回首頁',()=>setMode('menu')]]}
-if(mode==='dead'){title='繼續作戰';body='<p>無限續關 · 第 '+stage+' 關</p><p>保留裝備、分數與目前戰鬥進度</p>';actions=[['原地復活',()=>revive(false),1],['重新挑戰本關／首領',()=>revive(true)],['返回首頁',()=>setMode('menu')]]}
+if(mode==='pause'){title='作戰暫停';body='<div class="row">'+opts+'</div>'+pauseExtra();actions=pausedFrom==='chairs'?[['繼續搶座',()=>setMode('chairs'),1],['重新比賽',()=>startChairs()],['返回首頁',()=>setMode('menu')]]:[['繼續作戰',()=>setMode(pausedFrom),1],['重開本關（保留裝備）',()=>launch(stage,testStage)],['選關',()=>setMode('select')],['返回首頁',()=>setMode('menu')]]}
+if(mode==='dead'){title='繼續作戰';body='<p>無限續關 · 第 '+stage+' 關</p><p>保留裝備、分數與目前戰鬥進度</p><p id="continueClock">續關倒數 10 秒 · 不限次數</p>';actions=[['原地復活',()=>revive(false),1],['重新挑戰本關／首領',()=>revive(true)],['返回首頁',()=>setMode('menu')]]}
 if(mode==='won'){title='第 '+stage+' 關完成！';body='<p>分數 '+save.score.toLocaleString()+' · 戰功 '+save.coins+'</p><div class="row">'+opts+'</div>'+winExtra();actions=[['下一關',()=>launch(stage+1,testStage),1],['重玩本關',()=>launch(stage,testStage)],['返回首頁',()=>setMode('menu')]]}
 if(mode==='chairEnd'){title='搶椅子結果';body=chairResult();actions=[['再玩一次',()=>startChairs(),1],['返回冒險',()=>setMode('menu')]]}
 p.innerHTML='<h2>'+title+'</h2>'+body+'<div class="actions"></div>';const el=p.querySelector('.actions');for(let [title,fn,primary] of actions){let b=document.createElement('button');b.textContent=title;if(primary)b.className='primary';b.onclick=()=>{audio();fn()};el.append(b)}
@@ -42,7 +42,7 @@ bindMenuExtras();
 }
 function launch(n,test=false){audio();stage=n;testStage=test;if(!test){save.stage=n;persist()}particles=[];floaters=[];clock=0;initStage();setMode('play')}
 function victory(){if(mode!=='play')return;score(500+stage*20);rewardStage();if(!testStage){save.highest=Math.max(save.highest,stage+1);save.stage=stage+1}persist();sfx('win');setMode('won')}
-function die(){if(mode==='play'){persist();sfx('boom');setMode('dead')}}
+function die(){if(mode==='play'){persist();continueUntil=Date.now()+10000;sfx('boom');setMode('dead')}}
 function pause(){if(mode==='play'||mode==='chairs'){pausedFrom=mode;setMode('pause')}else if(mode==='pause')setMode(pausedFrom)}
 function setHUD(top,foot,pct){$('#hud').innerHTML=top;$('#foot').innerHTML=foot;$('#bar i').style.width=clamp(pct*100,0,100)+'%'}
 function pointerPos(e){const r=C.getBoundingClientRect();return {x:clamp((e.clientX-r.left)*W/r.width,0,W),y:clamp((e.clientY-r.top)*H/r.height,0,H)}}
@@ -63,8 +63,8 @@ $('#contrast').checked=!!save.contrast;$('#contrast').onchange=e=>{save.contrast
 $('#export').onclick=()=>{persist();let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(save,null,2)],{type:'application/json'}));a.href=u;a.download=KEY+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),500)};
 $('#import').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(v&&Number.isInteger(v.highest)&&v.highest>=1&&Number.isInteger(v.stage)&&v.stage>=1){save={...save,...v};persist();location.reload()}}catch{alert('存檔讀取失敗')}};
 $('#reset').onclick=()=>{if(confirm('確定清除本遊戲存檔？')){try{localStorage.removeItem(KEY)}catch{};location.reload()}};
-function loop(t){dt=Math.min(.033,Math.max(0,(t-last)/1000||0));last=t;frames++;if(mode==='play'||mode==='chairs'){clock+=dt;update(dt);fx(dt)}if(mode==='play'||mode==='chairs'||frames%4===0){draw();drawFx()}if(frames%8===0)hud();requestAnimationFrame(loop)}
-function boot(){initSettings();stage=save.stage;initStage();paintMenu();hud();requestAnimationFrame(loop);if(parent!==window){let post=()=>parent.postMessage({type:'psjArcadeResize',height:Math.ceil(document.body.getBoundingClientRect().height+4)},location.origin);new ResizeObserver(post).observe(document.body);post();window.addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&e.data?.type==='psjArcadeSuspend'&&(mode==='play'||mode==='chairs'))pause()});}}
+function loop(t){dt=Math.min(.033,Math.max(0,(t-last)/1000||0));last=t;frames++;if(mode==='play'||mode==='chairs'){clock+=dt;update(dt);fx(dt)}if(mode==='play'||mode==='chairs'||frames%4===0){draw();drawFx()}if(frames%8===0){hud();if(mode==='dead'&&$('#continueClock')){let n=Math.max(0,Math.ceil((continueUntil-Date.now())/1000));$('#continueClock').textContent=n?'續關倒數 '+n+' 秒 · 不限次數':'隨時可以接關 · 不會清除進度'}}requestAnimationFrame(loop)}
+window.addEventListener('pagehide',persist);document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();if(mode==='play'||mode==='chairs')pause()}});function boot(){initSettings();stage=save.stage;initStage();paintMenu();hud();requestAnimationFrame(loop);if(parent!==window){let post=()=>parent.postMessage({type:'psjArcadeResize',height:Math.ceil(document.body.getBoundingClientRect().height+4)},location.origin);new ResizeObserver(post).observe(document.body);post();window.addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&e.data?.type==='psjArcadeSuspend'&&(mode==='play'||mode==='chairs'))pause()});}}
 
 try{if(!localStorage.getItem(KEY)){let old=JSON.parse(localStorage.getItem('vrt.gc.starflight.v1')||'null');if(old){save.highest=save.stage=clamp(Math.floor(+old.level||1),1,60);save.best=Math.max(0,+old.best||0);persist()}}}catch{}
 const THEMES=[
